@@ -13,9 +13,26 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.protareas.com";
+const DESCRIPTION =
+  "Publica tu tarea o proyecto, recibe propuestas de asesores académicos calificados y elige la que más te convenga. Prepa y universidad, todas las materias.";
+
 export const metadata: Metadata = {
-  title: "ProTareas",
-  description: "Conecta estudiantes con asesores académicos",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "ProTareas – Asesores académicos para tus tareas y proyectos",
+    template: "%s — ProTareas",
+  },
+  description: DESCRIPTION,
+  openGraph: {
+    type: "website",
+    locale: "es_MX",
+    siteName: "ProTareas",
+    title: "ProTareas – Asesores académicos para tus tareas y proyectos",
+    description: DESCRIPTION,
+    images: [{ url: "/logo.png", width: 500, height: 500, alt: "ProTareas" }],
+  },
+  icons: { icon: "/favicon.ico", apple: "/logo.png" },
 };
 
 export default function RootLayout({

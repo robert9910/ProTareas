@@ -56,6 +56,10 @@ export default function NewTaskPage() {
       return;
     }
 
+    // Avisa por WhatsApp a los asesores y al administrador. No bloquea
+    // la publicación: si falla, la tarea igual queda creada.
+    fetch(`/api/tasks/${task.id}/notify`, { method: "POST", keepalive: true }).catch(() => {});
+
     if (file) {
       const path = `${user.id}/${task.id}/${file.name}`;
       const { error: uploadError } = await supabase.storage

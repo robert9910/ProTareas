@@ -32,7 +32,7 @@ export function NavBar({
           href={isAdmin ? "/admin/payments" : "/dashboard"}
           className="flex items-center gap-2 font-extrabold text-ink"
         >
-          <Image src="/logo.png" alt="ProTareas" width={40} height={40} className="size-10" priority />
+          <Image src="/logo-mark.png" alt="ProTareas" width={40} height={40} className="size-10" priority />
           ProTareas
         </Link>
 

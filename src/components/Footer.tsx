@@ -1,11 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Mail, MessageCircle } from "lucide-react";
+import { CONTACT_EMAIL as EMAIL, FACEBOOK_URL, WHATSAPP_URL } from "@/lib/contact";
 
-const FACEBOOK_URL =
-  "https://www.facebook.com/profile.php?id=61554467570327&locale=es_LA";
-const WHATSAPP_URL = "https://wa.me/526462587803";
-const EMAIL = "robertoab1022@gmail.com";
 
 const iconLinkClass =
   "flex size-9 items-center justify-center rounded-full border border-white/20 text-white/80 transition hover:border-white/40 hover:text-white";
@@ -23,7 +20,7 @@ function FacebookIcon() {
 export function Footer() {
   return (
     <footer className="mt-auto bg-brand-dark text-white">
-      <div className="mx-auto grid max-w-4xl gap-8 px-4 py-12 sm:grid-cols-[1.3fr_1fr_1fr]">
+      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-[1.3fr_1fr_1fr]">
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <Image
@@ -36,16 +33,16 @@ export function Footer() {
             <span className="text-lg font-extrabold">ProTareas</span>
           </div>
           <p className="max-w-xs text-sm text-white/70">
-            Conectamos estudiantes con asesores académicos de confianza.
+            Asesoría académica de confianza para estudiantes de prepa y universidad.
           </p>
           <div className="flex gap-2 pt-1">
-            <a href={FACEBOOK_URL} target="_blank" rel="noreferrer" aria-label="Facebook" className={iconLinkClass}>
+            <a href={FACEBOOK_URL} target="_blank" rel="noreferrer" aria-label="Facebook" title="Facebook" className={iconLinkClass}>
               <FacebookIcon />
             </a>
-            <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" aria-label="WhatsApp" className={iconLinkClass}>
+            <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" aria-label="WhatsApp" title="WhatsApp" className={iconLinkClass}>
               <MessageCircle className="size-4" />
             </a>
-            <a href={`mailto:${EMAIL}`} aria-label="Correo" className={iconLinkClass}>
+            <a href={`mailto:${EMAIL}`} aria-label="Correo" title="Correo" className={iconLinkClass}>
               <Mail className="size-4" />
             </a>
           </div>
@@ -58,8 +55,11 @@ export function Footer() {
           <Link href="/about" className={columnLinkClass}>
             Sobre nosotros
           </Link>
+          <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" className={columnLinkClass}>
+            Contacto por WhatsApp
+          </a>
           <a href={`mailto:${EMAIL}`} className={columnLinkClass}>
-            Contacto
+            Contacto por correo
           </a>
         </div>
 
@@ -68,10 +68,10 @@ export function Footer() {
             Legal
           </h3>
           <Link href="/terms" className={columnLinkClass}>
-            Condiciones de uso
+            Términos de Servicio
           </Link>
           <Link href="/privacy" className={columnLinkClass}>
-            Privacidad
+            Aviso de Privacidad
           </Link>
         </div>
       </div>

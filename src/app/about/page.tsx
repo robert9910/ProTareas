@@ -1,8 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
+import { CONTACT_EMAIL } from "@/lib/contact";
 
 export const metadata = {
-  title: "Sobre nosotros — ProTareas",
+  title: "Sobre nosotros",
 };
 
 export default function AboutPage() {
@@ -13,7 +14,7 @@ export default function AboutPage() {
       </Link>
 
       <div className="flex items-center gap-3">
-        <Image src="/logo.png" alt="ProTareas" width={48} height={48} className="size-12" />
+        <Image src="/logo-mark.png" alt="ProTareas" width={48} height={48} className="size-12" />
         <h1 className="text-3xl font-extrabold tracking-tight text-ink">Sobre nosotros</h1>
       </div>
 
@@ -21,16 +22,16 @@ export default function AboutPage() {
         ProTareas nace para resolver un problema simple: encontrar ayuda académica
         confiable no debería ser complicado. Conectamos a estudiantes con asesores
         académicos capacitados para acompañarlos en tareas, proyectos y trabajos de
-        cualquier materia.
+        cualquier materia, de prepa a universidad.
       </p>
 
       <h2 className="mt-2 font-bold text-ink">Cómo funciona</h2>
-      <ul className="list-disc pl-5">
+      <ol className="list-decimal space-y-1 pl-5">
         <li>Publicas tu tarea con la descripción, el presupuesto y los archivos que necesites.</li>
         <li>Los asesores disponibles te envían propuestas con precio y tiempo de entrega.</li>
         <li>Eliges la propuesta que más te convenga y confirmas el pago.</li>
         <li>Te comunicas directo con tu asesor por el chat de la plataforma hasta recibir tu trabajo.</li>
-      </ul>
+      </ol>
 
       <h2 className="mt-2 font-bold text-ink">Nuestro compromiso</h2>
       <p>
@@ -42,7 +43,7 @@ export default function AboutPage() {
 
       <p className="mt-2">
         ¿Tienes dudas antes de registrarte?{" "}
-        <a href="mailto:robertoab1022@gmail.com" className="font-medium text-brand-dark hover:underline">
+        <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-brand-dark hover:underline">
           Escríbenos
         </a>
         , con gusto te ayudamos.

@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { CONTACT_EMAIL, WHATSAPP_DISPLAY, WHATSAPP_URL } from "@/lib/contact";
 
 export const metadata = {
-  title: "Términos de Servicio — ProTareas",
+  title: "Términos de Servicio",
 };
 
 export default function TermsPage() {
@@ -12,18 +13,13 @@ export default function TermsPage() {
       </Link>
 
       <h1 className="text-3xl font-extrabold tracking-tight text-ink">Términos de Servicio</h1>
-      <p className="text-ink/50">Última actualización: 16 de julio de 2026</p>
+      <p className="text-ink/50">Última actualización: 1 de diciembre de 2026</p>
 
-      <div className="rounded-lg bg-status-pending/10 p-3 text-xs text-amber-900 ring-1 ring-status-pending/30">
-        Documento de referencia redactado para el funcionamiento actual de ProTareas.
-        No sustituye asesoría legal profesional; si tu operación crece o cambias de
-        país, conviene que un abogado lo revise.
-      </div>
 
       <h2 className="mt-2 font-bold text-ink">1. Qué es ProTareas</h2>
       <p>
         ProTareas es una plataforma que conecta estudiantes con asesores académicos
-        independientes para la realización de tareas y proyectos académicos. ProTareas
+        independientes que brindan asesoría y apoyo en tareas y proyectos académicos. ProTareas
         no es parte de la relación de servicio entre estudiante y asesor: actúa
         únicamente como intermediario tecnológico y de cobro.
       </p>
@@ -78,12 +74,12 @@ export default function TermsPage() {
       <h2 className="mt-2 font-bold text-ink">7. Contacto</h2>
       <p>
         Para dudas, soporte o disputas sobre un pago, escríbenos a{" "}
-        <a href="mailto:robertoab1022@gmail.com" className="font-medium text-brand-dark hover:underline">
-          robertoab1022@gmail.com
+        <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-brand-dark hover:underline">
+          {CONTACT_EMAIL}
         </a>{" "}
         o por WhatsApp al{" "}
-        <a href="https://wa.me/526462587803" target="_blank" rel="noreferrer" className="font-medium text-brand-dark hover:underline">
-          646 258 7803
+        <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" className="font-medium text-brand-dark hover:underline">
+          {WHATSAPP_DISPLAY}
         </a>
         .
       </p>

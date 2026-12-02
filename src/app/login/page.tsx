@@ -38,11 +38,13 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 bg-surface-alt px-4">
-      <div className="flex items-center gap-2">
-        <Image src="/logo.png" alt="ProTareas" width={28} height={28} className="size-7" />
+    <main className="flex min-h-screen bg-surface-alt px-4 py-10">
+      <div className="mx-auto flex w-full max-w-sm flex-col justify-center gap-6">
+      <Link href="/" className="flex flex-col items-center gap-2 text-center">
+        <Image src="/logo-mark.png" alt="ProTareas" width={64} height={64} className="size-16" priority />
         <h1 className="text-2xl font-extrabold tracking-tight text-ink">Iniciar sesión</h1>
-      </div>
+        <p className="text-sm text-ink/60">Qué bueno verte de nuevo.</p>
+      </Link>
 
       <form onSubmit={handleSubmit} className={`flex flex-col gap-4 ${card}`}>
         <div className="flex flex-col gap-1">
@@ -87,6 +89,7 @@ export default function LoginPage() {
           Regístrate
         </Link>
       </p>
+      </div>
     </main>
   );
 }

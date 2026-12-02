@@ -26,6 +26,7 @@ App web para conectar asesores académicos con estudiantes. Next.js (App Router)
    supabase/migrations/0005_reviews.sql
    supabase/migrations/0006_manual_payments.sql
    supabase/migrations/0007_security_hardening.sql
+   supabase/migrations/0008_whatsapp_notifications.sql
    ```
 
 3. Instala dependencias y levanta el servidor:
@@ -45,6 +46,35 @@ No se usa una pasarela de pago: el estudiante deposita o transfiere manualmente 
 - **Rechazar**: el estudiante puede subir un nuevo comprobante para la misma propuesta.
 
 Los datos de la cuenta para depositar están hardcodeados en `src/components/ProposalActions.tsx` (`BANK_ACCOUNT` / `BANK_HOLDER`) — actualízalos ahí si cambian.
+
+## Notificaciones por WhatsApp
+
+Cada vez que un estudiante publica una tarea, la app manda un WhatsApp a todos los asesores que registraron su número en **Mi perfil → Avisos por WhatsApp** y a los números de `ADMIN_WHATSAPP_PHONES` (el tuyo). La lógica está en `src/app/api/tasks/[id]/notify/route.ts`; los números de los asesores se guardan en `notification_settings`, que nadie más puede leer (los estudiantes nunca los ven).
+
+Protecciones: cada tarea se notifica una sola vez, solo si se creó hace menos de 15 minutos, y un estudiante puede disparar como máximo 5 avisos por hora.
+
+Se usa la API oficial de WhatsApp Business (Cloud API de Meta). WhatsApp no deja mandar mensajes libres a quien no te ha escrito, así que el aviso va con una **plantilla** aprobada. Configuración, una sola vez:
+
+1. En [developers.facebook.com](https://developers.facebook.com) crea una app tipo *Business* y agrégale el producto **WhatsApp**. Registra un número de teléfono para el negocio (debe ser un número que **no** tenga WhatsApp activo en un celular; puede ser una línea nueva o un número fijo).
+2. En **WhatsApp Manager → Plantillas de mensajes**, crea una plantilla:
+   - Nombre: `nueva_tarea` · Categoría: **Utilidad** · Idioma: **Español (MEX)**
+   - Cuerpo:
+     ```
+     📚 Nueva tarea en ProTareas
+     Materia: {{1}}
+     Presupuesto: {{2}}
+     Fecha límite: {{3}}
+     Revísala y envía tu propuesta: {{4}}
+     ```
+   Espera a que Meta la apruebe (normalmente minutos).
+3. En **Configuración del negocio → Usuarios del sistema**, crea un usuario del sistema con permiso sobre la app y la cuenta de WhatsApp y genera un **token permanente** con los permisos `whatsapp_business_messaging` y `whatsapp_business_management`.
+4. Agrega en Vercel (Settings → Environment Variables) y en `.env.local`:
+   - `WHATSAPP_TOKEN`: el token permanente.
+   - `WHATSAPP_PHONE_NUMBER_ID`: el *Phone number ID* (no el número) que aparece en WhatsApp → API Setup.
+   - `WHATSAPP_TEMPLATE_NAME`: `nueva_tarea`. `WHATSAPP_TEMPLATE_LANG`: `es_MX`.
+   - `ADMIN_WHATSAPP_PHONES`: tu número con lada, ej. `526462587803`. Puedes poner varios separados por coma.
+
+Si faltan esas variables, las tareas se publican normal y solo se registra un aviso en los logs. Meta cobra cada mensaje de plantilla de *utilidad* enviado (en México son centavos de dólar por mensaje); revisa los precios vigentes en la documentación de WhatsApp Business.
 
 ## Seguridad
 

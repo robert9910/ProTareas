@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { UserPlus, Mail } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { btnPrimary, inputClass, card } from "@/lib/ui";
@@ -11,10 +11,19 @@ import { btnPrimary, inputClass, card } from "@/lib/ui";
 type Role = "student" | "advisor";
 
 export default function RegisterPage() {
+  return (
+    <Suspense>
+      <RegisterForm />
+    </Suspense>
+  );
+}
+
+function RegisterForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<Role>("student");
+  const [role, setRole] = useState<Role>(searchParams.get("rol") === "asesor" ? "advisor" : "student");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmEmailSent, setConfirmEmailSent] = useState(false);
@@ -55,7 +64,8 @@ export default function RegisterPage() {
 
   if (confirmEmailSent) {
     return (
-      <main className="mx-auto flex min-h-screen max-w-sm flex-col items-center justify-center gap-4 bg-surface-alt px-4 text-center">
+      <main className="flex min-h-screen bg-surface-alt px-4">
+      <div className="mx-auto flex w-full max-w-sm flex-col items-center justify-center gap-4 text-center">
         <div className="flex size-16 items-center justify-center rounded-2xl bg-brand/10">
           <Mail className="size-9 text-brand-dark" />
         </div>
@@ -67,16 +77,19 @@ export default function RegisterPage() {
         <Link href="/login" className="text-sm font-semibold text-brand-dark hover:underline">
           Ir a iniciar sesión
         </Link>
+      </div>
       </main>
     );
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 bg-surface-alt px-4">
-      <div className="flex items-center gap-2">
-        <Image src="/logo.png" alt="ProTareas" width={28} height={28} className="size-7" />
+    <main className="flex min-h-screen bg-surface-alt px-4 py-10">
+      <div className="mx-auto flex w-full max-w-sm flex-col justify-center gap-6">
+      <Link href="/" className="flex flex-col items-center gap-2 text-center">
+        <Image src="/logo-mark.png" alt="ProTareas" width={64} height={64} className="size-16" priority />
         <h1 className="text-2xl font-extrabold tracking-tight text-ink">Crear cuenta</h1>
-      </div>
+        <p className="text-sm text-ink/60">Es gratis y toma menos de un minuto.</p>
+      </Link>
 
       <form onSubmit={handleSubmit} className={`flex flex-col gap-4 ${card}`}>
         <div className="flex flex-col gap-1">
@@ -154,8 +167,9 @@ export default function RegisterPage() {
             type="checkbox"
             checked={acceptedTerms}
             onChange={(e) => setAcceptedTerms(e.target.checked)}
-            className="mt-0.5 accent-brand"
+            className="mt-0.5 size-4 shrink-0 accent-brand"
           />
+          <span>
           Acepto los{" "}
           <Link href="/terms" target="_blank" className="font-medium text-brand-dark hover:underline">
             Términos de Servicio
@@ -164,6 +178,7 @@ export default function RegisterPage() {
           <Link href="/privacy" target="_blank" className="font-medium text-brand-dark hover:underline">
             Aviso de Privacidad
           </Link>
+          </span>
         </label>
 
         {error && <p className="text-sm font-medium text-status-rejected">{error}</p>}
@@ -180,6 +195,7 @@ export default function RegisterPage() {
           Inicia sesión
         </Link>
       </p>
+      </div>
     </main>
   );
 }

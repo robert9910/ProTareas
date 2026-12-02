@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { UserCircle, Star } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { AdvisorProfileForm } from "@/components/AdvisorProfileForm";
+import { WhatsAppSettingsForm } from "@/components/WhatsAppSettingsForm";
 
 export default async function ProfilePage() {
   const supabase = await createClient();
@@ -29,6 +30,12 @@ export default async function ProfilePage() {
     .select("subjects, bio, hourly_rate, rating_avg")
     .eq("user_id", user.id)
     .single();
+
+  const { data: notificationSettings } = await supabase
+    .from("notification_settings")
+    .select("whatsapp_phone, notify_new_tasks")
+    .eq("user_id", user.id)
+    .maybeSingle();
 
   const { count: reviewCount } = await supabase
     .from("reviews")
@@ -64,6 +71,12 @@ export default async function ProfilePage() {
         initialSubjects={advisorProfile?.subjects?.join(", ") ?? ""}
         initialBio={advisorProfile?.bio ?? ""}
         initialHourlyRate={advisorProfile?.hourly_rate?.toString() ?? ""}
+      />
+
+      <WhatsAppSettingsForm
+        userId={user.id}
+        initialPhone={notificationSettings?.whatsapp_phone ?? ""}
+        initialEnabled={notificationSettings?.notify_new_tasks ?? true}
       />
     </main>
   );

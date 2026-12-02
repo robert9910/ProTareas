@@ -23,6 +23,15 @@
   --color-status-pending: #f59e0b;
   --color-status-completed: #22c55e;
   --color-status-rejected: #ef4444;
+
+  /* Paleta editorial ProTareas 2.0 — solo para la portada (src/app/page.tsx
+     y sus componentes). El resto de la app sigue usando los tokens de
+     arriba; no se tocaron para no afectar paneles ni autenticación. */
+  --color-night: #0b2236;
+  --color-night-soft: #15324a;
+  --color-paper: #faf7f2;
+  --color-stone: #8b8d94;
+  --color-stone-soft: #e7e4df;
 }
 
 body {

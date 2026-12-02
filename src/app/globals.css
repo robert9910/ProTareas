@@ -32,6 +32,9 @@
   --color-paper: #faf7f2;
   --color-stone: #8b8d94;
   --color-stone-soft: #e7e4df;
+
+  /* Serif editorial de las páginas de acceso (definida en (auth)/layout). */
+  --font-display: var(--font-instrument), Georgia, "Times New Roman", serif;
 }
 
 body {

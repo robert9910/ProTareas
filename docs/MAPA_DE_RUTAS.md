@@ -5,8 +5,13 @@
 | Ruta | Archivo | Tipo | Descripción |
 |---|---|---|---|
 | `/` | `src/app/page.tsx` | Server Component (dinámica) | Landing: hero, cómo funciona, beneficios, materias, testimonios, sección asesores, FAQ, CTA. Lee sesión para cambiar CTA (si hay sesión, enlaza a `/dashboard`/`/tasks/new`). |
-| `/login` | `src/app/login/page.tsx` | Client Component | Login por correo/contraseña (`supabase.auth.signInWithPassword`). |
-| `/register` | `src/app/register/page.tsx` | Client Component (con `Suspense`) | Alta de cuenta, elige rol (estudiante/asesor). Acepta `?rol=asesor` para preseleccionar. Checkbox obligatorio de Términos/Privacidad. |
+| `/login` | `src/app/(auth)/login/` | Client Component | Login por correo/contraseña (`supabase.auth.signInWithPassword`). Muestra avisos `?aviso=enlace` / `?aviso=confirmado` que envía `/auth/callback`. |
+| `/register` | `src/app/(auth)/register/` | Client Component (con `Suspense`) | Alta de cuenta: nombre (en `user_metadata.full_name`), correo, contraseña + confirmación, rol (estudiante/asesor). Acepta `?rol=asesor`. Checkbox obligatorio de Términos/Privacidad. |
+| `/forgot-password` | `src/app/(auth)/forgot-password/` | Client Component | Solicita enlace de recuperación (`resetPasswordForEmail`, redirige a `/auth/callback?next=/reset-password`). |
+| `/reset-password` | `src/app/(auth)/reset-password/` | Client Component (requiere sesión de recuperación) | Define la nueva contraseña (`updateUser`). |
+| `/auth/callback` | `src/app/auth/callback/route.ts` | Route Handler | Intercambia el código PKCE de los enlaces de correo por sesión. Debe estar en *Redirect URLs* de Supabase. |
+
+Las cuatro páginas de acceso comparten `src/app/(auth)/layout.tsx` (panel editorial + formulario, componentes en `src/components/auth/`).
 | `/about` | `src/app/about/page.tsx` | Server Component | "Sobre nosotros", contenido estático. |
 | `/terms` | `src/app/terms/page.tsx` | Server Component | Términos de Servicio. |
 | `/privacy` | `src/app/privacy/page.tsx` | Server Component | Aviso de Privacidad. |

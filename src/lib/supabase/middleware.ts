@@ -34,13 +34,20 @@ export async function updateSession(request: NextRequest) {
 
   const isAuthRoute =
     request.nextUrl.pathname.startsWith("/login") ||
-    request.nextUrl.pathname.startsWith("/register");
+    request.nextUrl.pathname.startsWith("/register") ||
+    request.nextUrl.pathname.startsWith("/forgot-password");
+  // Callback de enlaces de correo: debe funcionar con o sin sesión.
+  const isAuthCallback = request.nextUrl.pathname.startsWith("/auth/");
   const isPublicRoute =
     request.nextUrl.pathname === "/" ||
     request.nextUrl.pathname === "/terms" ||
     request.nextUrl.pathname === "/privacy" ||
     request.nextUrl.pathname === "/about";
   const isApiRoute = request.nextUrl.pathname.startsWith("/api/");
+
+  if (isAuthCallback) {
+    return supabaseResponse;
+  }
 
   if (!user && !isAuthRoute && !isPublicRoute && !isApiRoute) {
     const url = request.nextUrl.clone();
@@ -55,7 +62,9 @@ export async function updateSession(request: NextRequest) {
     user &&
     isAdminEmail(user.email) &&
     !isApiRoute &&
-    request.nextUrl.pathname !== ADMIN_HOME
+    request.nextUrl.pathname !== ADMIN_HOME &&
+    // Permite que la cuenta admin también pueda cambiar su contraseña.
+    request.nextUrl.pathname !== "/reset-password"
   ) {
     const url = request.nextUrl.clone();
     url.pathname = ADMIN_HOME;

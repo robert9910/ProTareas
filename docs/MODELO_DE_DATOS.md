@@ -1,0 +1,69 @@
+# Modelo de datos — ProTareas (Supabase / Postgres)
+
+Basado en lectura íntegra de `supabase/migrations/0001` a `0008`. Todas las tablas tienen RLS **habilitado**; donde no se listan políticas, el acceso por defecto es denegar-todo para el cliente (solo la service role puede tocarlas).
+
+## `public.users`
+Perfil público 1:1 con `auth.users`. `id`, `email`, `role` (`student`|`advisor`, CHECK), `created_at`.
+- Trigger `handle_new_user` (en `auth.users` insert) crea la fila automáticamente leyendo `raw_user_meta_data->>'role'`.
+- RLS: cada quien ve/edita solo su propia fila (`auth.uid() = id`).
+- **El rol se asigna una sola vez al registrarse y no hay UI para cambiarlo.**
+
+## `public.advisor_profiles`
+`id`, `user_id` (único), `subjects text[]`, `bio`, `hourly_rate`, `availability jsonb`, `rating_avg` (actualizado por trigger).
+- RLS: **legible por cualquier usuario autenticado** (`to authenticated using (true)`) — intencional, los estudiantes necesitan ver perfiles de asesores. Insert/update solo del propio dueño.
+
+## `public.tasks`
+`id`, `student_id`, `subject`, `description`, `file_url`, `due_date`, `budget`, `status` (`open`|`assigned`|`completed`|`cancelled`), `created_at`.
+- RLS select: legible por cualquier autenticado.
+- RLS update: el estudiante dueño solo puede tocarla mientras `status in ('open','cancelled')` (`0004`); un asesor con una propuesta `accepted` en esa tarea puede moverla de `assigned` a `completed` — y **solo** eso, no puede forzar `assigned` directamente (endurecido en `0007`, ver más abajo).
+- RLS delete: el estudiante dueño solo puede borrarla mientras siga `open` (endurecido en `0007`; antes se podía borrar una tarea ya pagada, arrastrando en cascada pagos/mensajes/reseñas).
+
+## `public.proposals`
+`id`, `task_id`, `advisor_id`, `price`, `message`, `status` (`pending`|`accepted`|`rejected`), `created_at`, `unique(task_id, advisor_id)`.
+- RLS select: el asesor que la hizo o el dueño de la tarea.
+- RLS insert: `auth.uid() = advisor_id` **y** `advisor_id` distinto del `student_id` de la tarea (endurecido en `0007` — antes alguien podía "proponerse" en su propia tarea).
+- RLS update: el asesor puede editar su propia propuesta **solo mientras siga `pending`**, y no puede cambiarle el `status` (endurecido en `0007` — este era el hallazgo **crítico**: antes un asesor podía poner su propia propuesta en `accepted` directo contra Supabase, sin pasar por pago ni admin). El estudiante solo puede rechazar una propuesta que siga `pending` (no una ya aceptada/pagada).
+- El paso a `accepted` **solo** lo hace la ruta `/api/payments/[id]/review` con la service role key, tras aprobar un comprobante.
+
+## `public.messages`
+`id`, `task_id`, `sender_id`, `content`, `created_at`. Tabla con Realtime habilitado (`supabase_realtime` publication, `0003`).
+- Función `is_task_participant(task_id)` (security definer): dueño de la tarea o asesor con propuesta en ella.
+- RLS: solo participantes leen/escriben; al insertar, `sender_id` debe ser el propio usuario.
+- Sin límite de longitud de contenido ni rate-limit de envío (ver auditoría, severidad baja/media).
+
+## `public.payments`
+`id`, `task_id`, `proposal_id` (único), `student_id`, `advisor_id`, `amount`, `status` (`pending_review`|`approved`|`rejected` desde `0006` — originalmente incluía estados de Mercado Pago, removidos), `proof_image_path`, `created_at`.
+- RLS select: estudiante o asesor involucrados.
+- RLS insert: el dueño de la tarea, sobre su propia tarea/propuesta (en la práctica la escritura real la hace la ruta de API con service role, no el cliente directo).
+- Los cambios de estado (`pending_review → approved/rejected`) **solo** los hace `/api/payments/[id]/review` con service role — no hay policy de update para el cliente.
+- Columnas `mp_preference_id`/`mp_payment_id` de Mercado Pago **fueron eliminadas** en `0006`.
+
+## `public.reviews`
+`id`, `task_id` (único — una reseña por tarea), `student_id`, `advisor_id`, `rating` (1-5), `comment`, `created_at`.
+- RLS select: cualquier autenticado. Insert: solo el estudiante dueño de una tarea ya `completed`.
+- Trigger `update_advisor_rating` recalcula `advisor_profiles.rating_avg` en cada insert.
+- No hay policy de update/delete — nadie puede editar o borrar una reseña una vez creada (ni siquiera el autor). Esto es una limitación de producto, no un hueco de seguridad.
+
+## `public.notification_settings` (nueva en `0008`)
+`user_id` (PK), `whatsapp_phone` (CHECK regex `^[0-9]{10,15}$` o null), `notify_new_tasks` (default true), `updated_at`.
+- **Deliberadamente separada de `advisor_profiles`** porque esa tabla es legible por cualquier autenticado y el teléfono no debe exponerse a estudiantes.
+- RLS: cada quien ve/inserta/edita solo su propia fila. El servidor lee los números de todos los asesores con la service role al momento de notificar.
+
+## `public.task_notifications` (nueva en `0008`)
+`task_id` (PK — garantiza una sola notificación por tarea), `student_id`, `recipients` (contador), `created_at`.
+- RLS habilitado **sin ninguna policy** → deny-all para el cliente; solo la service role la toca. Sirve para rate-limit (5/hora por `student_id`) y para idempotencia (insertar de nuevo con el mismo `task_id` falla por PK duplicada).
+
+## Storage (Supabase Storage, no Postgres)
+
+| Bucket | Público | Convención de ruta | Políticas |
+|---|---|---|---|
+| `task-files` | No | `{student_id}/{task_id}/{filename}` | Dueño sube/edita/borra; cualquier autenticado puede leer (los asesores necesitan verlos). Límite 15 MB, tipos: imágenes, PDF, Word (`0007`). |
+| `payment-proofs` | No | `{student_id}/{proposal_id}/{filename}` | El estudiante dueño sube y lee su propio comprobante; el admin lee cualquiera vía service role (signed URLs). Límite 10 MB, solo imágenes (`0007`). |
+
+## Funciones `security definer`
+
+Todas con `set search_path = public` (evita hijacking de search_path): `handle_new_user`, `is_task_participant`, `update_advisor_rating`. Ninguna usa SQL dinámico ni concatenación de strings — no hay vector de inyección SQL identificado en triggers/funciones.
+
+## Resumen de integridad referencial
+
+Casi todas las FK son `on delete cascade` desde `tasks`/`users`. Esto significa que borrar un `task` arrastra sus `proposals`, `messages`, `payments`, `reviews`, `task_notifications` — por eso `0007` restringió el delete de tareas a solo `status = 'open'` (antes de que exista ningún pago/trabajo real que perder).

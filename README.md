@@ -13,7 +13,7 @@ App web para conectar asesores académicos con estudiantes. Next.js (App Router)
    ```
 
    - `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`: Project Settings → API en Supabase.
-   - `SUPABASE_SERVICE_ROLE_KEY`: misma pantalla, sección "service_role secret". **Nunca la expongas al cliente ni la subas a git** — solo la usan las rutas de servidor (revisión de pagos).
+   - `SUPABASE_SERVICE_ROLE_KEY`: misma pantalla, sección "service_role secret". **Nunca la expongas al cliente ni la subas a git** — solo la usan las rutas de servidor (revisión de pagos y Mercado Pago).
    - `NEXT_PUBLIC_SITE_URL`: la URL pública donde corre la app. En local es `http://localhost:3000`.
 
 2. Aplica el esquema de base de datos en el SQL Editor de Supabase, en orden:
@@ -27,6 +27,7 @@ App web para conectar asesores académicos con estudiantes. Next.js (App Router)
    supabase/migrations/0006_manual_payments.sql
    supabase/migrations/0007_security_hardening.sql
    supabase/migrations/0008_whatsapp_notifications.sql
+   supabase/migrations/0009_mercado_pago.sql
    ```
 
 3. Instala dependencias y levanta el servidor:
@@ -40,12 +41,33 @@ App web para conectar asesores académicos con estudiantes. Next.js (App Router)
 
 ## Cómo funciona el pago
 
-No se usa una pasarela de pago: el estudiante deposita o transfiere manualmente a la cuenta del negocio y sube una foto del comprobante desde la página de la tarea. Ese pago queda en estado `pending_review` hasta que el administrador (la cuenta configurada en `ADMIN_EMAIL`, ver `src/lib/admin.ts`) lo revisa en `/admin/payments` y lo aprueba o rechaza:
+Al aceptar una propuesta, el estudiante elige cómo pagar:
 
-- **Aprobar**: la propuesta pasa a `accepted`, la tarea a `assigned`, y las demás propuestas pendientes de esa tarea se rechazan automáticamente.
-- **Rechazar**: el estudiante puede subir un nuevo comprobante para la misma propuesta.
+1. **Mercado Pago (Checkout Pro)**: tarjeta, saldo de Mercado Pago o los medios que tenga tu cuenta (p. ej. efectivo en tiendas). Se confirma solo, sin revisión manual.
+2. **Transferencia con comprobante**: el estudiante deposita a la cuenta del negocio y sube la foto del comprobante; queda en `pending_review` hasta que el administrador (`ADMIN_EMAIL`, ver `src/lib/admin.ts`) lo aprueba o rechaza en `/admin/payments`.
 
-Los datos de la cuenta para depositar están hardcodeados en `src/components/ProposalActions.tsx` (`BANK_ACCOUNT` / `BANK_HOLDER`) — actualízalos ahí si cambian.
+En los dos casos, al confirmarse el pago la propuesta pasa a `accepted`, la tarea a `assigned` y las demás propuestas pendientes se rechazan. Eso lo hace la función `accept_paid_proposal` (migración `0009`) en una sola transacción, así dos pagos simultáneos nunca asignan la misma tarea dos veces.
+
+Estados de `payments.status`: `pending_review` (comprobante en revisión), `processing` (Mercado Pago aún no acredita: OXXO, SPEI, revisión antifraude), `approved`, `rejected`, `refunded` (devuelto automáticamente: la solicitud ya se había asignado a otra propuesta, el monto no coincidía o pagó dos veces).
+
+Los datos de la cuenta para depositar están en `src/components/ProposalActions.tsx` (`BANK_ACCOUNT` / `BANK_HOLDER`).
+
+### Configurar Mercado Pago
+
+Si `MERCADOPAGO_ACCESS_TOKEN` no está definido, el botón de Mercado Pago no aparece y solo queda la transferencia.
+
+1. Entra a [mercadopago.com.mx/developers/panel](https://www.mercadopago.com.mx/developers/panel) → **Crear aplicación** (tipo *Pagos en línea* → *Checkout Pro*).
+2. En **Credenciales de producción** copia el **Access Token** (empieza con `APP_USR-`) y ponlo en Vercel como `MERCADOPAGO_ACCESS_TOKEN` (Production). Para probar, usa las **credenciales de prueba** en Preview/local.
+3. En **Webhooks → Configurar notificaciones**: URL `https://TU-DOMINIO/api/payments/mercadopago/webhook`, evento **Pagos**. Guarda y copia la **clave secreta** a `MERCADOPAGO_WEBHOOK_SECRET`.
+4. `NEXT_PUBLIC_SITE_URL` debe ser tu dominio público con `https://` (sin `/` al final). Con `http://localhost` el pago funciona, pero Mercado Pago no regresa solo al sitio ni manda avisos; al volver con el botón del checkout la app consulta el pago y lo confirma igual.
+5. Aplica la migración `0009_mercado_pago.sql` y vuelve a desplegar.
+
+Errores comunes (los que hicieron fallar el intento anterior):
+
+- **"Una de las partes con la que intentas hacer el pago es de prueba"**: mezclaste credenciales de prueba con una cuenta real. Con credenciales de prueba hay que pagar con un **usuario comprador de prueba** (Panel → Cuentas de prueba) y tarjetas de prueba; con credenciales de producción, con una cuenta real distinta a la del vendedor.
+- **No puedes pagarte a ti mismo**: la cuenta de Mercado Pago con la que pagas no puede ser la dueña del Access Token.
+- **El pago se aprobó pero la propuesta no**: antes dependía 100 % del webhook. Ahora la página de regreso también confirma el pago; si aun así no se refleja, revisa en Vercel los logs con `[mercadopago]`.
+- **Error al crear la preferencia** (`invalid back_urls` / `notification_url`): `NEXT_PUBLIC_SITE_URL` vacío o mal escrito.
 
 ## Notificaciones por WhatsApp
 
@@ -95,7 +117,8 @@ Si faltan esas variables, las tareas se publican normal y solo se registra un av
 ## Estructura
 
 - `src/app` — rutas (App Router): `/`, `/login`, `/register`, `/dashboard`, `/tasks`, `/profile`, `/admin/payments`.
-- `src/app/api/payments` — rutas de servidor: `submit-proof` (estudiante sube comprobante) y `[id]/review` (admin aprueba/rechaza).
+- `src/app/api/payments` — rutas de servidor: `submit-proof` (estudiante sube comprobante), `[id]/review` (admin aprueba/rechaza) y `mercadopago/{checkout,webhook,return}`.
+- `src/lib/mercadopago.ts` / `src/lib/payments.ts` — cliente REST de Mercado Pago y sincronización de pagos.
 - `src/lib/supabase` — clientes de Supabase (browser, server, proxy, admin/service-role).
 - `src/lib/admin.ts` — correo de la cuenta administradora que revisa pagos.
 - `supabase/migrations` — esquema SQL versionado.

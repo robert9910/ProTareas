@@ -36,7 +36,8 @@ Perfil público 1:1 con `auth.users`. `id`, `email`, `role` (`student`|`advisor`
 - RLS select: estudiante o asesor involucrados.
 - RLS insert: el dueño de la tarea, sobre su propia tarea/propuesta (en la práctica la escritura real la hace la ruta de API con service role, no el cliente directo).
 - Los cambios de estado (`pending_review → approved/rejected`) **solo** los hace `/api/payments/[id]/review` con service role — no hay policy de update para el cliente.
-- Columnas `mp_preference_id`/`mp_payment_id` de Mercado Pago **fueron eliminadas** en `0006`.
+- Columnas `mp_preference_id`/`mp_payment_id` de Mercado Pago fueron eliminadas en `0006`.
+- **`0009` (Mercado Pago de nuevo)**: estados `processing` y `refunded`; columnas `provider` (`manual`|`mercadopago`), `mp_payment_id`, `mp_status`, `paid_at`. Se elimina la policy de insert del estudiante (todas las escrituras son de servidor). Función `accept_paid_proposal(uuid)` (solo `service_role`) acepta propuesta + asigna tarea + rechaza las demás en una transacción con bloqueo.
 
 ## `public.reviews`
 `id`, `task_id` (único — una reseña por tarea), `student_id`, `advisor_id`, `rating` (1-5), `comment`, `created_at`.

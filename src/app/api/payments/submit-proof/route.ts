@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { otherPaymentInFlight } from "@/lib/payments";
 
 export async function POST(request: Request) {
   const { proposalId, proofPath } = await request.json();
@@ -54,19 +55,11 @@ export async function POST(request: Request) {
     .eq("proposal_id", proposal.id)
     .maybeSingle();
 
-  // Solo un comprobante en revisión por solicitud: evita pagar dos
-  // propuestas distintas de la misma tarea mientras se verifica una.
-  const { data: otherInReview } = await admin
-    .from("payments")
-    .select("id")
-    .eq("task_id", task.id)
-    .eq("status", "pending_review")
-    .neq("proposal_id", proposal.id)
-    .limit(1);
-
-  if (otherInReview?.length) {
+  // Solo un pago en curso por solicitud (comprobante en revisión o pago de
+  // Mercado Pago sin acreditar): evita pagar dos propuestas a la vez.
+  if (await otherPaymentInFlight(admin, task.id, proposal.id)) {
     return NextResponse.json(
-      { error: "Ya enviaste un comprobante para otra propuesta de esta solicitud. Espera su revisión." },
+      { error: "Ya tienes un pago en proceso para otra propuesta de esta solicitud. Espera su confirmación." },
       { status: 409 }
     );
   }
@@ -74,11 +67,14 @@ export async function POST(request: Request) {
   if (existingPayment?.status === "approved") {
     return NextResponse.json({ error: "Esta propuesta ya fue pagada." }, { status: 409 });
   }
+  if (existingPayment?.status === "processing") {
+    return NextResponse.json({ error: "Ya tienes un pago de Mercado Pago en proceso para esta propuesta." }, { status: 409 });
+  }
 
   const { error: paymentError } = existingPayment
     ? await admin
         .from("payments")
-        .update({ amount: proposal.price, status: "pending_review", proof_image_path: proofPath })
+        .update({ amount: proposal.price, status: "pending_review", proof_image_path: proofPath, provider: "manual", mp_payment_id: null, mp_status: null })
         .eq("id", existingPayment.id)
     : await admin.from("payments").insert({
         task_id: task.id,
@@ -87,6 +83,7 @@ export async function POST(request: Request) {
         advisor_id: proposal.advisor_id,
         amount: proposal.price,
         status: "pending_review",
+        provider: "manual",
         proof_image_path: proofPath,
       });
 

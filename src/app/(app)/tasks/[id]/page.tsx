@@ -14,6 +14,7 @@ import { ReviewForm } from "@/components/ReviewForm";
 import { ReviewDisplay } from "@/components/ReviewDisplay";
 import { Badge, Eyebrow, Page } from "@/components/dashboard/ui";
 import { card } from "@/lib/ui";
+import { mercadoPagoEnabled } from "@/lib/mercadopago";
 
 const TASK_TONE: Record<string, { label: string; tone: Tone }> = {
   open: { label: "Abierta", tone: "open" },
@@ -27,8 +28,15 @@ const PROPOSAL_TONE: Record<string, { label: string; tone: Tone }> = {
   rejected: { label: "Rechazada", tone: "muted" },
 };
 
-export default async function TaskDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function TaskDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ pago?: string }>;
+}) {
   const { id } = await params;
+  const { pago } = await searchParams;
   const viewer = await getViewer();
   const supabase = await createClient();
 
@@ -52,7 +60,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
       .eq("task_id", id)
       .order("created_at", { ascending: true }),
     isOwner
-      ? supabase.from("payments").select("id, task_id, proposal_id, status, amount, created_at").eq("task_id", id)
+      ? supabase.from("payments").select("id, task_id, proposal_id, status, amount, provider, created_at").eq("task_id", id)
       : Promise.resolve({ data: [] }),
     supabase.from("reviews").select("rating, comment").eq("task_id", id).maybeSingle(),
   ]);
@@ -65,7 +73,8 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
     : { data: [] };
   const profileByAdvisor = new Map(advisorProfiles?.map((p) => [p.user_id, p]));
   const paymentByProposal = new Map(payments.map((p) => [p.proposal_id, p]));
-  const paymentInReview = payments.find((p) => p.status === "pending_review");
+  // Comprobante en revisión o pago de Mercado Pago sin acreditar: bloquea elegir otra.
+  const paymentInReview = payments.find((p) => p.status === "pending_review" || p.status === "processing");
 
   let fileUrl: string | null = null;
   if (task.file_url) {
@@ -196,9 +205,12 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
                   Propuestas <span className="font-mono text-[13px] text-night/45">{proposals.length}</span>
                 </h3>
               </div>
+              {pago && <PaymentResult result={pago} assigned={task.status !== "open"} />}
               {paymentInReview && (
                 <p className="mt-4 border-l-2 border-status-pending bg-status-pending/[0.08] px-4 py-3 text-[14px] text-night">
-                  Estamos verificando tu comprobante. Mientras tanto no puedes elegir otra propuesta.
+                  {paymentInReview.status === "processing"
+                    ? "Tu pago con Mercado Pago está en proceso. Mientras se acredita no puedes elegir otra propuesta."
+                    : "Estamos verificando tu comprobante. Mientras tanto no puedes elegir otra propuesta."}
                 </p>
               )}
               {!proposals.length && (
@@ -237,7 +249,12 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
                       )}
                       {proposal.message && <p className="text-[14px] leading-relaxed text-night/75">“{proposal.message}”</p>}
                       {proposal.status === "pending" && task.status === "open" && !blocked && (
-                        <ProposalActions proposalId={proposal.id} studentId={viewer.id} payment={paymentByProposal.get(proposal.id) ?? null} />
+                        <ProposalActions
+                          proposalId={proposal.id}
+                          studentId={viewer.id}
+                          payment={paymentByProposal.get(proposal.id) ?? null}
+                          mercadoPago={mercadoPagoEnabled()}
+                        />
                       )}
                     </article>
                   );
@@ -254,5 +271,27 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
         )}
       </div>
     </Page>
+  );
+}
+
+// Resultado al volver del checkout de Mercado Pago (?pago=...). El estado
+// real ya se sincronizó en /api/payments/mercadopago/return; si la tarea ya
+// quedó asignada, eso manda sobre el parámetro.
+function PaymentResult({ result, assigned }: { result: string; assigned: boolean }) {
+  const ok = { tone: "border-status-completed bg-status-completed/[0.08]", text: "¡Pago aprobado! La propuesta quedó aceptada y tu asesor ya puede empezar." };
+  const map: Record<string, { tone: string; text: string }> = {
+    aprobado: ok,
+    pendiente: { tone: "border-status-pending bg-status-pending/[0.08]", text: "Tu pago quedó en proceso. Cuando Mercado Pago lo acredite, la propuesta se aceptará sola." },
+    verificando: { tone: "border-status-pending bg-status-pending/[0.08]", text: "Estamos confirmando tu pago con Mercado Pago. Actualiza la página en unos minutos." },
+    rechazado: { tone: "border-status-rejected bg-status-rejected/[0.06]", text: "Mercado Pago no aprobó el pago. Puedes intentarlo con otra tarjeta o método." },
+    cancelado: { tone: "border-night/30 bg-night/[0.04]", text: "No se completó el pago. Puedes intentarlo cuando quieras." },
+    devuelto: { tone: "border-status-rejected bg-status-rejected/[0.06]", text: "Esta solicitud ya no estaba disponible para esa propuesta, así que te devolvimos el pago completo." },
+  };
+  const m = assigned && ["aprobado", "pendiente", "verificando"].includes(result) ? ok : map[result];
+  if (!m) return null;
+  return (
+    <p role="status" className={`mt-4 border-l-2 px-4 py-3 text-[14px] text-night ${m.tone}`}>
+      {m.text}
+    </p>
   );
 }

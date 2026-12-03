@@ -42,7 +42,7 @@ export function stageFor(
   hasReview: boolean
 ): StudentStage {
   const pending = proposals.filter((p) => p.status === "pending");
-  const inReview = payments.find((p) => p.status === "pending_review");
+  const inReview = payments.find((p) => p.status === "pending_review" || p.status === "processing");
   const latestPayment = [...payments].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
 
   switch (task.status) {
@@ -58,10 +58,20 @@ export function stageFor(
 
   // open
   if (inReview) {
-    return { key: "payment", label: "Pago en revisión", tone: "pending", step: 2, next: "Estamos verificando tu comprobante", needsAction: false };
+    return inReview.status === "processing"
+      ? { key: "payment", label: "Pago en proceso", tone: "pending", step: 2, next: "Mercado Pago está acreditando tu pago", needsAction: false }
+      : { key: "payment", label: "Pago en revisión", tone: "pending", step: 2, next: "Estamos verificando tu comprobante", needsAction: false };
   }
-  if (latestPayment?.status === "rejected" && pending.length) {
-    return { key: "payment-rejected", label: "Comprobante rechazado", tone: "alert", step: 1, next: "Sube un nuevo comprobante de pago", needsAction: true };
+  if ((latestPayment?.status === "rejected" || latestPayment?.status === "refunded") && pending.length) {
+    const mp = latestPayment.provider === "mercadopago";
+    return {
+      key: "payment-rejected",
+      label: latestPayment.status === "refunded" ? "Pago devuelto" : mp ? "Pago no completado" : "Comprobante rechazado",
+      tone: "alert",
+      step: 1,
+      next: mp ? "Intenta pagar de nuevo" : "Sube un nuevo comprobante de pago",
+      needsAction: true,
+    };
   }
   if (pending.length) {
     return {
@@ -98,7 +108,7 @@ export const getStudentData = cache(async (studentId: string) => {
           .order("created_at", { ascending: false }),
         supabase
           .from("payments")
-          .select("id, task_id, proposal_id, status, amount, created_at")
+          .select("id, task_id, proposal_id, status, amount, provider, created_at")
           .eq("student_id", studentId),
         supabase
           .from("reviews")
@@ -187,16 +197,17 @@ export const getStudentData = cache(async (studentId: string) => {
     ...payments.map<FeedEvent>((p) => ({
       id: `pay-${p.id}`,
       kind: "payment",
-      title:
-        p.status === "approved"
-          ? "Pago verificado"
-          : p.status === "rejected"
-            ? "Comprobante rechazado"
-            : "Comprobante enviado a revisión",
+      title: {
+        approved: "Pago verificado",
+        processing: "Pago en proceso",
+        rejected: p.provider === "mercadopago" ? "Pago no completado" : "Comprobante rechazado",
+        refunded: "Pago devuelto",
+        pending_review: "Comprobante enviado a revisión",
+      }[p.status],
       detail: subjectById.get(p.task_id) ?? undefined,
       href: `/tasks/${p.task_id}`,
       at: p.created_at, // fecha de envío del comprobante (no hay fecha de revisión)
-      tone: p.status === "approved" ? "done" : p.status === "rejected" ? "alert" : "pending",
+      tone: p.status === "approved" ? "done" : p.status === "rejected" || p.status === "refunded" ? "alert" : "pending",
     })),
     ...messages.map<FeedEvent>((m) => ({
       id: `m-${m.id}`,

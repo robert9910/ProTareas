@@ -29,9 +29,10 @@ export default function PrivacyPage() {
         <li>Archivos que subas como adjuntos a tus tareas.</li>
         <li>
           Datos de pago: ProTareas no almacena números de tarjeta ni cuentas bancarias.
-          Guardamos la foto o captura del comprobante de depósito/transferencia que subas
-          para verificar tu pago, y el estado de esa verificación (pendiente, aprobado,
-          rechazado).
+          Los pagos con tarjeta los procesa Mercado Pago, a quien compartimos tu correo
+          para el recibo; de ese pago solo guardamos su identificador, monto y estado.
+          Si pagas por transferencia, guardamos la foto o captura del comprobante que
+          subas y el estado de su verificación (pendiente, aprobado, rechazado).
         </li>
       </ul>
 

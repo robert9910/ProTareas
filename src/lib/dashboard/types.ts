@@ -3,7 +3,7 @@
 
 export type TaskStatus = "open" | "assigned" | "completed" | "cancelled";
 export type ProposalStatus = "pending" | "accepted" | "rejected";
-export type PaymentStatus = "pending_review" | "approved" | "rejected";
+export type PaymentStatus = "pending_review" | "processing" | "approved" | "rejected" | "refunded";
 
 export type TaskRow = {
   id: string;
@@ -33,6 +33,7 @@ export type PaymentRow = {
   proposal_id: string;
   status: PaymentStatus;
   amount: number;
+  provider?: "manual" | "mercadopago" | null;
   created_at: string;
 };
 

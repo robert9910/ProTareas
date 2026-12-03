@@ -29,8 +29,8 @@ function outcomeFor(p: ProposalRow, task: TaskRow | undefined, payment: PaymentR
   if (task?.status === "cancelled") {
     return { key: "closed", label: "Solicitud cancelada", detail: "El estudiante canceló la solicitud", tone: "muted" };
   }
-  if (payment?.status === "pending_review") {
-    return { key: "paying", label: "Pago en revisión", detail: "El estudiante eligió tu propuesta y envió su pago", tone: "pending" };
+  if (payment?.status === "pending_review" || payment?.status === "processing") {
+    return { key: "paying", label: "Pago en proceso", detail: "El estudiante eligió tu propuesta y su pago se está confirmando", tone: "pending" };
   }
   return { key: "waiting", label: "Esperando respuesta", detail: "El estudiante aún no decide", tone: "open" };
 }
@@ -70,8 +70,9 @@ export const getAdvisorData = cache(async (advisorId: string) => {
       .neq("student_id", advisorId),
     supabase
       .from("payments")
-      .select("id, task_id, proposal_id, status, amount, created_at")
-      .eq("advisor_id", advisorId),
+      .select("id, task_id, proposal_id, status, amount, provider, created_at")
+      .eq("advisor_id", advisorId)
+      .neq("status", "refunded"),
     supabase
       .from("reviews")
       .select("task_id, advisor_id, rating, created_at")
@@ -185,8 +186,8 @@ export const getAdvisorData = cache(async (advisorId: string) => {
             ? "Pago del estudiante rechazado"
             : "Un estudiante eligió tu propuesta",
       detail:
-        p.status === "pending_review"
-          ? `${subjectOf(p.task_id)} · pago en revisión`
+        p.status === "pending_review" || p.status === "processing"
+          ? `${subjectOf(p.task_id)} · pago en proceso`
           : subjectOf(p.task_id),
       href: `/tasks/${p.task_id}`,
       at: p.created_at,

@@ -50,7 +50,7 @@ No hay suite de pruebas automatizadas (no hay Jest, Vitest, Playwright como depe
 2. **WhatsApp Business Cloud API (Meta)** — notificaciones salientes únicamente (no hay webhook entrante de WhatsApp). Requiere `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE_NAME/LANG`, `ADMIN_WHATSAPP_PHONES`. Si faltan, la función se desactiva sola sin romper nada (`isWhatsAppConfigured()`).
 3. **Vercel** — hosting y CI/CD por push a GitHub. No hay `vercel.json`; todo es configuración por defecto del dashboard (dominio, variables de entorno, etc.).
 
-Integraciones que **ya no existen** (se removieron deliberadamente): Mercado Pago (Checkout Pro) — todo el código, SDK y variables de entorno se eliminaron al cambiar a pagos manuales por transferencia.
+Mercado Pago (Checkout Pro) se eliminó en `cf85dab` y se reintegró en la migración `0009` sin SDK (API REST en `src/lib/mercadopago.ts`), conviviendo con el pago manual por transferencia. Ver README → "Cómo funciona el pago".
 
 ## Diseño / sistema visual actual
 

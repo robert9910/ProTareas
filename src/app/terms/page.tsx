@@ -40,11 +40,13 @@ export default function TermsPage() {
 
       <h2 className="mt-2 font-bold text-ink">4. Pagos</h2>
       <p>
-        Los pagos se realizan por depósito o transferencia bancaria directa a la cuenta
-        del negocio. Al aceptar una propuesta, el estudiante debe realizar el depósito y
-        subir una foto o captura del comprobante dentro de la plataforma. La propuesta
-        queda confirmada y la tarea asignada al asesor una vez que el equipo de
-        ProTareas verifica manualmente ese comprobante.
+        Al aceptar una propuesta, el estudiante paga a través de Mercado Pago (tarjeta,
+        saldo u otros medios que ofrezca Mercado Pago) o por depósito o transferencia
+        bancaria a la cuenta del negocio, subiendo una foto o captura del comprobante. La
+        propuesta queda confirmada y la tarea asignada al asesor cuando Mercado Pago
+        acredita el pago o cuando el equipo de ProTareas verifica el comprobante. Si un
+        pago con Mercado Pago llega cuando la solicitud ya fue asignada a otra propuesta,
+        se devuelve completo de forma automática.
       </p>
       <p>
         Antes de que un pago sea verificado, el estudiante puede cancelar su tarea

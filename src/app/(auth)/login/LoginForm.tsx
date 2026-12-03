@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { authErrorMessage, EMAIL_PATTERN } from "@/lib/auth-errors";
 import { Field } from "@/components/auth/Field";
 import { AuthHeading, FormNotice, Item, Stagger, SubmitButton } from "@/components/auth/FormParts";
+import { ResendConfirmation } from "@/components/auth/ResendConfirmation";
 
 // Mensajes que llegan por query desde /auth/callback.
 const NOTICES: Record<string, string> = {
@@ -22,6 +23,8 @@ export function LoginForm() {
   const [touched, setTouched] = useState({ email: false, password: false });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Correo sin confirmar: se ofrece reenviar el enlace a ese correo.
+  const [unconfirmed, setUnconfirmed] = useState<string | null>(null);
   const inFlight = useRef(false);
 
   const notice = params.get("aviso");
@@ -44,6 +47,7 @@ export function LoginForm() {
 
     inFlight.current = true;
     setError(null);
+    setUnconfirmed(null);
     setLoading(true);
 
     const supabase = createClient();
@@ -54,6 +58,7 @@ export function LoginForm() {
 
     if (signInError) {
       setError(authErrorMessage(signInError, "login"));
+      if (signInError.code === "email_not_confirmed") setUnconfirmed(email.trim());
       setLoading(false);
       inFlight.current = false;
       return;
@@ -83,6 +88,7 @@ export function LoginForm() {
         <Item>
           <FormNotice tone="success">{!error && success}</FormNotice>
           <FormNotice tone="error">{error ?? linkError}</FormNotice>
+          {unconfirmed && <ResendConfirmation email={unconfirmed} className="mt-3" />}
         </Item>
 
         <Item>

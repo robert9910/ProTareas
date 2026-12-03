@@ -10,6 +10,7 @@ import { authErrorMessage, EMAIL_PATTERN, passwordScore } from "@/lib/auth-error
 import { Field } from "@/components/auth/Field";
 import { PasswordStrength } from "@/components/auth/PasswordStrength";
 import { useSetAuthAccent } from "@/components/auth/AuthShell";
+import { ResendConfirmation } from "@/components/auth/ResendConfirmation";
 import {
   AuthHeading,
   FormNotice,
@@ -145,12 +146,15 @@ export function RegisterForm() {
       <SuccessState
         title="Tu cuenta se creó correctamente."
         action={
-          <Link
-            href="/login"
-            className="self-start rounded font-semibold text-night underline decoration-brand decoration-2 underline-offset-4 hover:decoration-brand-dark"
-          >
-            Ir a iniciar sesión
-          </Link>
+          <div className="flex flex-col gap-5">
+            <ResendConfirmation email={sentTo} />
+            <Link
+              href="/login"
+              className="self-start rounded font-semibold text-night underline decoration-brand decoration-2 underline-offset-4 hover:decoration-brand-dark"
+            >
+              Ir a iniciar sesión
+            </Link>
+          </div>
         }
       >
         Revisa tu correo para continuar. Enviamos un enlace de confirmación a{" "}

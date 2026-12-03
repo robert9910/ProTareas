@@ -39,6 +39,10 @@ App web para conectar asesores académicos con estudiantes. Next.js (App Router)
 
    Abre [http://localhost:3000](http://localhost:3000).
 
+## Correos de verificación y recuperación
+
+Los envía Supabase Auth y requieren un SMTP propio (el de Supabase solo entrega al equipo del proyecto). Pasos, plantillas en español (`supabase/templates/`) y solución de problemas en [`docs/CORREOS.md`](docs/CORREOS.md).
+
 ## Cómo funciona el pago
 
 Al aceptar una propuesta, el estudiante elige cómo pagar:

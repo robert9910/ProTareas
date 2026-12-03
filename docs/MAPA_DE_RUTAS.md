@@ -10,6 +10,7 @@
 | `/forgot-password` | `src/app/(auth)/forgot-password/` | Client Component | Solicita enlace de recuperación (`resetPasswordForEmail`, redirige a `/auth/callback?next=/reset-password`). |
 | `/reset-password` | `src/app/(auth)/reset-password/` | Client Component (requiere sesión de recuperación) | Define la nueva contraseña (`updateUser`). |
 | `/auth/callback` | `src/app/auth/callback/route.ts` | Route Handler | Intercambia el código PKCE de los enlaces de correo por sesión. Debe estar en *Redirect URLs* de Supabase. |
+| `/auth/confirm` | `src/app/auth/confirm/page.tsx` | Server Component | Página intermedia de los enlaces de correo (`token_hash`): pide un clic antes de canjear el enlace, para que los escáneres de correo no lo gasten. Ver `docs/CORREOS.md`. |
 
 Las cuatro páginas de acceso comparten `src/app/(auth)/layout.tsx` (panel editorial + formulario, componentes en `src/components/auth/`).
 | `/about` | `src/app/about/page.tsx` | Server Component | "Sobre nosotros", contenido estático. |

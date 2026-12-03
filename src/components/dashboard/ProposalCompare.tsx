@@ -3,7 +3,7 @@ import { ArrowRight, ChevronDown, Star } from "lucide-react";
 import type { AdvisorProfileRow, ProposalRow, TaskRow } from "@/lib/dashboard/types";
 import { formatMoney, timeAgo } from "@/lib/dashboard/format";
 
-type Group = { task: TaskRow; proposals: (ProposalRow & { profile: AdvisorProfileRow | null })[] };
+type Group = { task: TaskRow; proposals: (ProposalRow & { profile: AdvisorProfileRow | null; name?: string | null })[] };
 
 // Comparación de propuestas pendientes por solicitud. Elegir y pagar se
 // hace en el detalle de la solicitud (flujo existente con comprobante),
@@ -49,7 +49,7 @@ export function ProposalCompare({ groups }: { groups: Group[] }) {
                     )}
 
                     <div className="mt-4 flex items-center gap-2 text-[13px] text-night/70">
-                      <span className="font-semibold text-night">Asesor</span>
+                      <span className="font-semibold text-night">{p.name ?? "Asesor"}</span>
                       {p.profile?.rating_avg ? (
                         <span className="inline-flex items-center gap-0.5">
                           <Star className="size-3.5 fill-status-pending text-status-pending" />

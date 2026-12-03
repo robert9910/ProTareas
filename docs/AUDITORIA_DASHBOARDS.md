@@ -30,21 +30,21 @@ lo que la base de datos no permite mostrar se documenta aquí en vez de simulars
 
 - `submitProposal` (server action en `src/app/(app)/tasks/[id]/actions.ts`) valida en el servidor: sesión, rol asesor, que la tarea exista, esté **abierta** y no sea propia, precio positivo y mensaje ≤ 2000 caracteres. Maneja el duplicado (`23505`).
 - `POST /api/payments/submit-proof` ahora responde **409** si otra propuesta de la misma tarea ya tiene un comprobante en revisión (evita dos pagos simultáneos).
-- Botones de envío con bloqueo de doble clic (`ProposalForm`, `TaskCompleteButton` con confirmación).
+- Botones de envío con bloqueo de doble clic (`ProposalForm`, `DeliverableUpload`, `DeliverableReview` con confirmación).
 - Las consultas usan el cliente con sesión del usuario (nunca `SUPABASE_SERVICE_ROLE_KEY`), por lo que RLS sigue filtrando: un estudiante solo ve sus tareas; un asesor solo ve tareas abiertas, sus propuestas y sus proyectos.
 
 ## 4. Lo que queda incompleto (no se inventó)
 
 | Tema | Motivo | Qué haría falta |
 |---|---|---|
-| Nombre del estudiante/asesor visible para la otra parte | El nombre vive en `auth.users.user_metadata`, que RLS no expone a otros usuarios; no hay tabla `profiles` pública. La UI muestra "Asesor" + materias + calificación. | Tabla `public_profiles` (id, display_name) con política de lectura entre participantes de una tarea. |
+| ~~Nombre del estudiante/asesor visible para la otra parte~~ | **Resuelto en `0010`**: tabla `public_profiles` con nombre corto ("Ana T.") legible solo entre participantes de una solicitud. | — |
 | Estado leído/no leído de notificaciones | No existe tabla de notificaciones. El "visto" se guarda en `localStorage` (por dispositivo). | Tabla `notifications` o columna `last_seen_at` por usuario. |
 | Categoría y tiempo de entrega de la solicitud | `tasks` no tiene esos campos; se usa `subject` y `due_date`. | Columnas nuevas solo si el negocio las necesita. |
 | Foto, herramientas y portafolio del asesor | `advisor_profiles` solo tiene materias, bio, tarifa y calificación. | Columnas/bucket adicionales. |
-| Archivos de entrega y rondas de corrección | La entrega es solo el cambio de estado a `completed`; no hay storage de entregables. | Tabla `deliverables` + bucket con políticas. |
+| ~~Archivos de entrega y rondas de corrección~~ | **Resuelto en `0010`**: tabla `deliverables` (versiones, aprobar / pedir cambios) y bucket privado `deliverables`. | — |
 | Notificaciones en tiempo real | Se calculan al cargar la página; el chat de la tarea sí usa Realtime. | Suscripción Realtime en el shell. |
 
-## 5. Hallazgo de RLS (documentado, **no aplicado**)
+## 5. Hallazgo de RLS (**aplicado en `0010`**)
 
 La política `"Advisors can insert own proposals"` (migración 0007) verifica que el asesor sea quien inserta y que no sea dueño de la tarea, **pero no que la tarea esté abierta**. Un asesor podría insertar una propuesta en una tarea asignada llamando a la API REST directamente. La interfaz ya lo impide (server action), pero la defensa debería estar en la base. Migración recomendada para revisión:
 
@@ -61,7 +61,7 @@ create policy "Advisors can insert own proposals"
   );
 ```
 
-Siguiendo la indicación de no modificar migraciones ni políticas para resolver temas de interfaz, no se agregó; conviene aplicarla primero en un entorno de prueba.
+Se aplicó en `0010_nombres_entregas_pagos_asesores.sql` a petición expresa, junto con otro hueco encontrado al revisarla: la policy de update del estudiante (`0004`) no revisaba el estado **actual** de la tarea, así que un estudiante podía devolver a `open` o `cancelled` una tarea ya pagada y asignada. Ahora solo puede editar o cancelar mientras siga `open`. Ambas se probaron en un Postgres 16 local con las migraciones 0001–0010.
 
 ## 6. Verificación
 

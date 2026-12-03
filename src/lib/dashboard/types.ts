@@ -34,6 +34,8 @@ export type PaymentRow = {
   status: PaymentStatus;
   amount: number;
   provider?: "manual" | "mercadopago" | null;
+  payout_amount?: number | null;
+  payout_at?: string | null;
   created_at: string;
 };
 
@@ -71,4 +73,19 @@ export type FeedEvent = {
   href: string;
   at: string;
   tone: Tone;
+};
+
+export type DeliverableFile = { path: string; name: string; size: number };
+
+export type DeliverableRow = {
+  id: string;
+  task_id: string;
+  advisor_id: string;
+  version: number;
+  note: string | null;
+  files: DeliverableFile[];
+  status: "submitted" | "changes_requested" | "approved";
+  feedback: string | null;
+  created_at: string;
+  reviewed_at: string | null;
 };

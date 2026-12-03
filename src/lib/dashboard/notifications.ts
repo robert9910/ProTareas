@@ -19,7 +19,7 @@ export type ShellData = {
   badges: Record<string, number>;
 };
 
-const IMPORTANT: FeedEvent["kind"][] = ["proposal", "payment", "message", "review"];
+const IMPORTANT: FeedEvent["kind"][] = ["proposal", "payment", "message", "review", "delivery"];
 
 export async function getShellData(viewer: Viewer): Promise<ShellData> {
   const now = Date.now();
@@ -46,6 +46,11 @@ export async function getShellData(viewer: Viewer): Promise<ShellData> {
     const attention: ShellAttention[] = d.projects
       .filter((p) => p.status === "assigned" && p.daysLeft !== null && p.daysLeft <= 3)
       .map((p) => ({ id: p.id, title: dueLabel(p.due_date, now) ?? "Fecha límite cercana", detail: p.subject, href: `/tasks/${p.id}` }));
+    for (const p of d.projects) {
+      if (p.status === "assigned" && p.latestDeliverable?.status === "changes_requested") {
+        attention.unshift({ id: `chg-${p.id}`, title: "El estudiante pidió cambios", detail: p.subject, href: `/tasks/${p.id}#entregas` });
+      }
+    }
     if (!d.settings?.whatsapp_phone) {
       attention.push({
         id: "whatsapp",

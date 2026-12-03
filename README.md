@@ -28,6 +28,7 @@ App web para conectar asesores académicos con estudiantes. Next.js (App Router)
    supabase/migrations/0007_security_hardening.sql
    supabase/migrations/0008_whatsapp_notifications.sql
    supabase/migrations/0009_mercado_pago.sql
+   supabase/migrations/0010_nombres_entregas_pagos_asesores.sql
    ```
 
 3. Instala dependencias y levanta el servidor:
@@ -55,6 +56,25 @@ En los dos casos, al confirmarse el pago la propuesta pasa a `accepted`, la tare
 Estados de `payments.status`: `pending_review` (comprobante en revisión), `processing` (Mercado Pago aún no acredita: OXXO, SPEI, revisión antifraude), `approved`, `rejected`, `refunded` (devuelto automáticamente: la solicitud ya se había asignado a otra propuesta, el monto no coincidía o pagó dos veces).
 
 Los datos de la cuenta para depositar están en `src/components/ProposalActions.tsx` (`BANK_ACCOUNT` / `BANK_HOLDER`).
+
+## Entregas y cierre del proyecto
+
+1. El asesor aceptado sube la entrega en el detalle del proyecto (sección **Entregas**): hasta 5 archivos de 50 MB y un mensaje. Los archivos van al bucket privado `deliverables` y la fila la registra el servidor (`src/app/(app)/tasks/[id]/deliverables.ts`).
+2. El estudiante descarga los archivos (enlaces firmados de 1 hora) y **aprueba** o **pide cambios** con un comentario.
+3. Si pide cambios, el asesor sube una nueva versión (v2, v3…). Al aprobar, la tarea pasa a `completed` y el estudiante puede calificar al asesor.
+
+El asesor ya no puede marcar la tarea como terminada por su cuenta: la cierra el estudiante al aprobar.
+
+## Panel de dinero (admin)
+
+`/admin/payments` tiene cuatro pestañas:
+
+- **Por revisar**: comprobantes de transferencia (aprobar / rechazar).
+- **Pagos recibidos**: todos los cobros aprobados (Mercado Pago y transferencia) con botón **Devolver**. En Mercado Pago la devolución se hace por su API; en transferencia el admin devuelve el dinero por fuera y la app solo lo registra. Si el proyecto seguía en curso, se cancela.
+- **Pagos a asesores**: lo que se le debe a cada asesor (cobros aprobados de proyectos ya cerrados) y el botón **Marcar como pagado** para registrar el monto y una nota (p. ej. folio SPEI). El asesor ve "Te pagamos $X" en su dashboard.
+- **Devoluciones**: historial de pagos devueltos.
+
+La app no transfiere dinero a los asesores: solo lleva el control de lo que ya les pagaste por fuera.
 
 ### Configurar Mercado Pago
 

@@ -57,7 +57,7 @@ function ProjectRow({ project: p }: { project: StudentProject }) {
         </p>
         {p.acceptedProposal && (
           <p className="text-[12.5px] text-night/55">
-            Asesor asignado
+            {p.advisorName ?? "Asesor asignado"}
             {p.advisor?.subjects?.length ? ` · ${p.advisor.subjects.slice(0, 2).join(", ")}` : ""}
             {p.advisor?.rating_avg ? (
               <span className="ml-1.5 inline-flex items-center gap-0.5 text-night/70">

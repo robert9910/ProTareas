@@ -1,23 +1,33 @@
 import Link from "next/link";
-import { ArrowRight, Check, Circle, Star } from "lucide-react";
+import { ArrowRight, Check, Circle, Star, Upload } from "lucide-react";
 import type { AdvisorProject } from "@/lib/dashboard/advisor";
 import type { AdvisorProfileRow } from "@/lib/dashboard/types";
 import { dueLabel, formatDate, formatDueDate, formatMoney } from "@/lib/dashboard/format";
-import { TaskCompleteButton } from "@/components/TaskCompleteButton";
 import { Badge } from "./ui";
 
 export function projectState(p: AdvisorProject) {
   if (p.status === "completed")
     return p.review
       ? { label: `Calificado ${p.review.rating}/5`, tone: "done" as const, next: "Proyecto cerrado" }
-      : { label: "Entregado", tone: "done" as const, next: "Esperando la calificación del estudiante" };
+      : { label: "Aprobado", tone: "done" as const, next: "El estudiante aprobó la entrega; falta su calificación" };
+  const d = p.latestDeliverable;
+  if (d?.status === "submitted") return { label: "En revisión", tone: "pending" as const, next: `El estudiante está revisando la versión ${d.version}` };
+  if (d?.status === "changes_requested") return { label: "Cambios solicitados", tone: "alert" as const, next: "Revisa los comentarios y sube una nueva versión" };
   if (p.daysLeft !== null && p.daysLeft < 0) return { label: "Vencido", tone: "alert" as const, next: "La fecha límite ya pasó: entrega o escribe al estudiante" };
   if (p.daysLeft !== null && p.daysLeft <= 3) return { label: "Por vencer", tone: "pending" as const, next: "Prepara la entrega" };
   return { label: "En desarrollo", tone: "progress" as const, next: "Trabaja y mantén al estudiante al tanto" };
 }
 
+/** Pago del negocio al asesor por este proyecto (registrado por el admin). */
+export function payoutLabel(p: AdvisorProject) {
+  if (p.payment?.payout_at) return `Te pagamos ${formatMoney(p.payment.payout_amount ?? p.price)} el ${formatDate(p.payment.payout_at)}`;
+  if (p.status === "completed") return "Pago a ti: pendiente";
+  return null;
+}
+
 /** Lista de proyectos comprometidos del asesor (tareas con propuesta aceptada). */
 export function AdvisorProjectList({ projects, withActions }: { projects: AdvisorProject[]; withActions?: boolean }) {
+  // withActions: muestra el atajo para subir la entrega.
   return (
     <ul className="divide-y divide-night/10 border-y border-night/10">
       {projects.map((p, i) => {
@@ -31,6 +41,7 @@ export function AdvisorProjectList({ projects, withActions }: { projects: Adviso
                 </Link>
                 <p className="mt-0.5 line-clamp-1 text-[13.5px] text-night/55">{p.description}</p>
                 <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11px] uppercase tracking-[0.08em] text-night/45">
+                  {p.studentName && <span className="normal-case tracking-normal text-night/60">{p.studentName}</span>}
                   <span>Propuesta del {formatDate(p.proposalDate)}</span>
                   <span>Límite {formatDueDate(p.due_date) ?? "sin fecha"}</span>
                   <span>Acordado {formatMoney(p.price)}</span>
@@ -42,9 +53,20 @@ export function AdvisorProjectList({ projects, withActions }: { projects: Adviso
                   {p.status === "assigned" && p.due_date && <span className="text-[12.5px] text-night/55">{dueLabel(p.due_date)}</span>}
                 </div>
                 <p className="text-[13px] text-night/60">{st.next}</p>
+                {payoutLabel(p) && (
+                  <p className={`text-[12.5px] ${p.payment?.payout_at ? "text-[#15803d]" : "text-night/50"}`}>{payoutLabel(p)}</p>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {withActions && p.status === "assigned" && <TaskCompleteButton taskId={p.id} />}
+                {withActions && p.status === "assigned" && p.latestDeliverable?.status !== "submitted" && (
+                  <Link
+                    href={`/tasks/${p.id}#entregas`}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-md bg-night px-3 text-[13px] font-semibold text-paper transition hover:bg-night-soft"
+                  >
+                    <Upload className="size-3.5" />
+                    {p.latestDeliverable ? "Subir nueva versión" : "Subir entrega"}
+                  </Link>
+                )}
                 <Link
                   href={`/tasks/${p.id}#mensajes`}
                   className="inline-flex h-9 items-center gap-1.5 rounded-md border border-night/15 px-3 text-[13px] font-semibold text-night transition hover:border-night/40 hover:bg-white"
@@ -63,13 +85,17 @@ export function AdvisorProjectList({ projects, withActions }: { projects: Adviso
 
 /** Seguimiento de entregas agrupado por urgencia. */
 export function DeliveryTracker({ projects }: { projects: AdvisorProject[] }) {
-  const active = projects.filter((p) => p.status === "assigned");
+  const assigned = projects.filter((p) => p.status === "assigned");
+  const inReview = assigned.filter((p) => p.latestDeliverable?.status === "submitted");
+  const changes = assigned.filter((p) => p.latestDeliverable?.status === "changes_requested");
+  const active = assigned.filter((p) => !p.latestDeliverable || p.latestDeliverable.status === "approved");
   const groups = [
+    { key: "changes", title: "Cambios solicitados", items: changes, tone: "text-[#b91c1c]" },
     { key: "overdue", title: "Vencidos", items: active.filter((p) => p.daysLeft !== null && p.daysLeft < 0), tone: "text-[#b91c1c]" },
     { key: "soon", title: "Próximos a vencer", items: active.filter((p) => p.daysLeft !== null && p.daysLeft >= 0 && p.daysLeft <= 3), tone: "text-[#9a6206]" },
     { key: "pending", title: "Entregas pendientes", items: active.filter((p) => p.daysLeft === null || p.daysLeft > 3), tone: "text-night" },
-    { key: "sent", title: "Entregados, por calificar", items: projects.filter((p) => p.status === "completed" && !p.review), tone: "text-night/70" },
-    { key: "done", title: "Completados", items: projects.filter((p) => p.status === "completed" && p.review), tone: "text-[#15803d]" },
+    { key: "sent", title: "En revisión del estudiante", items: inReview, tone: "text-night/70" },
+    { key: "done", title: "Completados", items: projects.filter((p) => p.status === "completed"), tone: "text-[#15803d]" },
   ];
 
   if (!projects.length) {
@@ -101,7 +127,7 @@ export function DeliveryTracker({ projects }: { projects: AdvisorProject[] }) {
         </details>
       ))}
       <p className="mt-3 text-[12px] leading-relaxed text-night/45">
-        La entrega se registra al marcar el proyecto como entregado. La plataforma aún no maneja archivos de entrega ni rondas de corrección.
+        Sube tu trabajo en la sección Entregas de cada proyecto. El estudiante lo aprueba o te pide cambios; al aprobarlo, el proyecto se cierra.
       </p>
     </div>
   );

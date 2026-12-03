@@ -1,8 +1,10 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { daysUntil, formatMoney } from "./format";
+import { getDisplayNames, latestBy } from "./names";
 import type {
   AdvisorProfileRow,
+  DeliverableRow,
   FeedEvent,
   MessageRow,
   PaymentRow,
@@ -42,6 +44,9 @@ export type AdvisorProject = TaskRow & {
   proposalDate: string;
   review: ReviewRow | null;
   daysLeft: number | null;
+  studentName: string | null;
+  latestDeliverable: DeliverableRow | null;
+  payment: PaymentRow | null;
 };
 
 export type Opportunity = TaskRow & { myProposal: ProposalRow | null };
@@ -70,7 +75,7 @@ export const getAdvisorData = cache(async (advisorId: string) => {
       .neq("student_id", advisorId),
     supabase
       .from("payments")
-      .select("id, task_id, proposal_id, status, amount, provider, created_at")
+      .select("id, task_id, proposal_id, status, amount, provider, payout_amount, payout_at, created_at")
       .eq("advisor_id", advisorId)
       .neq("status", "refunded"),
     supabase
@@ -106,16 +111,29 @@ export const getAdvisorData = cache(async (advisorId: string) => {
   }
 
   const acceptedTaskIds = proposals.filter((p) => p.status === "accepted").map((p) => p.task_id);
-  const { data: messageData } = proposals.length
-    ? await supabase
-        .from("messages")
-        .select("id, task_id, sender_id, content, created_at")
-        .in("task_id", [...new Set(proposals.map((p) => p.task_id))])
-        .neq("sender_id", advisorId)
-        .order("created_at", { ascending: false })
-        .limit(20)
-    : { data: [] };
+  const studentIds = [...new Set(proposals.map((p) => known.get(p.task_id)?.student_id ?? ""))];
+  const [{ data: messageData }, { data: deliverableData }, names] = await Promise.all([
+    proposals.length
+      ? supabase
+          .from("messages")
+          .select("id, task_id, sender_id, content, created_at")
+          .in("task_id", [...new Set(proposals.map((p) => p.task_id))])
+          .neq("sender_id", advisorId)
+          .order("created_at", { ascending: false })
+          .limit(20)
+      : Promise.resolve({ data: [] }),
+    acceptedTaskIds.length
+      ? supabase
+          .from("deliverables")
+          .select("id, task_id, advisor_id, version, note, files, status, feedback, created_at, reviewed_at")
+          .in("task_id", acceptedTaskIds)
+          .order("version", { ascending: false })
+      : Promise.resolve({ data: [] }),
+    getDisplayNames(supabase, studentIds),
+  ]);
   const messages = (messageData ?? []) as MessageRow[];
+  const deliverables = (deliverableData ?? []) as DeliverableRow[];
+  const latestDeliverable = latestBy(deliverables);
 
   const paymentByProposal = new Map(payments.map((p) => [p.proposal_id, p]));
   const reviewByTask = new Map(reviews.map((r) => [r.task_id, r]));
@@ -137,6 +155,9 @@ export const getAdvisorData = cache(async (advisorId: string) => {
         proposalDate: p.created_at,
         review: reviewByTask.get(task.id) ?? null,
         daysLeft: daysUntil(task.due_date, now),
+        studentName: names.get(task.student_id) ?? null,
+        latestDeliverable: latestDeliverable.get(task.id) ?? null,
+        payment: paymentByProposal.get(p.id) ?? null,
       };
     });
 
@@ -196,12 +217,34 @@ export const getAdvisorData = cache(async (advisorId: string) => {
     ...messages.map<FeedEvent>((m) => ({
       id: `m-${m.id}`,
       kind: "message",
-      title: "Mensaje del estudiante",
+      title: names.get(m.sender_id) ? `Mensaje de ${names.get(m.sender_id)}` : "Mensaje del estudiante",
       detail: m.content.length > 80 ? `${m.content.slice(0, 80)}…` : m.content,
       href: `/tasks/${m.task_id}#mensajes`,
       at: m.created_at,
       tone: "progress",
     })),
+    ...deliverables
+      .filter((d) => d.status !== "submitted")
+      .map<FeedEvent>((d) => ({
+        id: `d-${d.id}`,
+        kind: "delivery",
+        title: d.status === "approved" ? `El estudiante aprobó tu entrega` : `El estudiante pidió cambios (versión ${d.version})`,
+        detail: subjectOf(d.task_id),
+        href: `/tasks/${d.task_id}#entregas`,
+        at: d.reviewed_at ?? d.created_at,
+        tone: d.status === "approved" ? "done" : "alert",
+      })),
+    ...payments
+      .filter((p) => p.payout_at)
+      .map<FeedEvent>((p) => ({
+        id: `po-${p.id}`,
+        kind: "payment",
+        title: `Te pagamos ${formatMoney(p.payout_amount ?? p.amount)}`,
+        detail: subjectOf(p.task_id),
+        href: `/tasks/${p.task_id}`,
+        at: p.payout_at!,
+        tone: "done",
+      })),
     ...reviews.map<FeedEvent>((r) => ({
       id: `r-${r.task_id}`,
       kind: "review",

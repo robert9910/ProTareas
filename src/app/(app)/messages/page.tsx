@@ -8,6 +8,7 @@ import { getStudentData } from "@/lib/dashboard/student";
 import { getAdvisorData } from "@/lib/dashboard/advisor";
 import { timeAgo } from "@/lib/dashboard/format";
 import type { MessageRow } from "@/lib/dashboard/types";
+import { getDisplayNames } from "@/lib/dashboard/names";
 import { EmptyState, Eyebrow, Page } from "@/components/dashboard/ui";
 
 export const metadata: Metadata = { title: "Mensajes" };
@@ -39,6 +40,12 @@ export default async function MessagesPage() {
         .limit(300)
     : { data: [] };
 
+  const names = await getDisplayNames(supabase, (data ?? []).map((m) => m.sender_id).filter((id) => id !== viewer.id));
+  // Con quién es la conversación: el último remitente que no eres tú.
+  const other = new Map<string, string>();
+  for (const m of (data ?? []) as MessageRow[]) {
+    if (m.sender_id !== viewer.id && !other.has(m.task_id) && names.get(m.sender_id)) other.set(m.task_id, names.get(m.sender_id)!);
+  }
   const last = new Map<string, { msg: MessageRow; total: number }>();
   for (const m of (data ?? []) as MessageRow[]) {
     const cur = last.get(m.task_id);
@@ -93,6 +100,7 @@ export default async function MessagesPage() {
                       {t.msg.content}
                     </span>
                     <span className="mt-1 block font-mono text-[10.5px] uppercase tracking-[0.1em] text-night/40">
+                      {other.get(t.id) && <span className="normal-case tracking-normal text-night/60">{other.get(t.id)} · </span>}
                       {t.total} {t.total === 1 ? "mensaje" : "mensajes"}
                     </span>
                   </span>

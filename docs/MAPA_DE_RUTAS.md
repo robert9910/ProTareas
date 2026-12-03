@@ -26,18 +26,20 @@ Todas requieren sesión (si no, el middleware y cada página redirigen a `/login
 | `/dashboard` | `src/app/(app)/dashboard/page.tsx` | estudiante o asesor | Panel por rol. Estudiante: métricas, Mis proyectos con etapas, Propuestas recibidas (comparación), Accesos rápidos, Actividad reciente. Asesor: métricas, Oportunidades con filtros, Mis propuestas por estado, Mis proyectos, Entregas y seguimiento, Perfil profesional. La cuenta admin se redirige a `/admin/payments`. |
 | `/tasks` | `src/app/(app)/tasks/page.tsx` | ambos | Estudiante: sus proyectos con filtros (`?filtro=accion|en-curso|completados|canceladas`) y búsqueda `?q=`. Asesor: tablero de oportunidades (solicitudes abiertas) con búsqueda, materia, presupuesto, fecha y orden. |
 | `/tasks/new` | `src/app/(app)/tasks/new/page.tsx` | estudiante | Formulario para publicar tarea (con archivo adjunto opcional). Dispara notificación de WhatsApp al crear. |
-| `/tasks/[id]` | `src/app/(app)/tasks/[id]/page.tsx` | ambos (según participación) | Espacio de trabajo: descripción, archivo, propuestas (`#propuestas`, `#propuesta-<id>`), formulario de propuesta (server action `submitProposal`, solo si la tarea está abierta), entrega, reseña y chat (`#mensajes`). |
+| `/tasks/[id]` | `src/app/(app)/tasks/[id]/page.tsx` | ambos (según participación) | Espacio de trabajo: descripción, archivo, propuestas (`#propuestas`, `#propuesta-<id>`), formulario de propuesta (server action `submitProposal`, solo si la tarea está abierta), entregas (`#entregas`: el asesor sube versiones, el estudiante aprueba o pide cambios; server actions `submitDeliverable` / `reviewDeliverable`), reseña y chat (`#mensajes`, con nombres cortos). |
 | `/tasks/accepted` | `src/app/(app)/tasks/accepted/page.tsx` | asesor | Proyectos del asesor con `?estado=activos|entregados|todos` y `?orden=limite|recientes`, más seguimiento de entregas. |
 | `/messages` | `src/app/(app)/messages/page.tsx` | ambos | **Nueva.** Bandeja: último mensaje por proyecto en el que participas (respeta RLS de `messages`). |
 | `/settings` | `src/app/(app)/settings/page.tsx` | ambos | **Nueva.** Nombre visible (`user_metadata.full_name`), correo y rol (solo lectura), accesos a perfil y WhatsApp. |
 | `/profile` | `src/app/(app)/profile/page.tsx` | asesor | Perfil de asesor (materias, bio, tarifa) + formulario de avisos por WhatsApp (`#whatsapp`). |
-| `/admin/payments` | `src/app/(app)/admin/payments/page.tsx` | **solo** `ADMIN_EMAIL` | Cola de comprobantes `pending_review`, aprobar/rechazar. El middleware fuerza a la cuenta admin a vivir únicamente en esta ruta. |
+| `/admin/payments` | `src/app/(app)/admin/payments/page.tsx` | **solo** `ADMIN_EMAIL` | Panel de dinero con pestañas (`?tab=revisar|recibidos|asesores|devoluciones`): comprobantes por revisar, pagos recibidos con devolución, lo que se debe a cada asesor (registrar pago) y devoluciones. El middleware fuerza a la cuenta admin a vivir únicamente en esta ruta. |
 
 ## API Routes
 
 | Ruta | Método | Archivo | Autenticación | Propósito |
 |---|---|---|---|---|
 | `/api/payments/submit-proof` | POST | `src/app/api/payments/[id]/review/route.ts` *(sic, ver nota)* | Sesión + dueño de la tarea | El estudiante registra que subió comprobante de pago; valida ownership, estado de la tarea y antigüedad de la propuesta. |
+| `/api/payments/[id]/refund` | POST | `src/app/api/payments/[id]/refund/route.ts` | Sesión + `isAdminEmail` | Devuelve un pago `approved`: Mercado Pago vía su API de reembolsos; transferencia solo se registra. Marca `refunded` y cancela la tarea si seguía `assigned`. |
+| `/api/admin/payouts` | POST | `src/app/api/admin/payouts/route.ts` | Sesión + `isAdminEmail` | Registra el pago al asesor (`payout_amount/at/note`) de un cobro aprobado de un proyecto `completed`; una sola vez y nunca mayor a lo cobrado. |
 | `/api/payments/[id]/review` | POST | `src/app/api/payments/[id]/review/route.ts` | Sesión + `isAdminEmail` | Admin aprueba/rechaza un comprobante. Al aprobar: marca pago `approved`, propuesta `accepted`, tarea `assigned`, y rechaza automáticamente las demás propuestas pendientes de esa tarea. |
 | `/api/tasks/[id]/notify` | POST | `src/app/api/tasks/[id]/notify/route.ts` | Sesión + dueño de la tarea | Dispara notificaciones de WhatsApp a asesores suscritos + admin. Rate-limit 5/hora por estudiante, idempotente por tarea, solo tareas de menos de 15 min. |
 

@@ -15,9 +15,12 @@ type Message = {
 export function MessageThread({
   taskId,
   currentUserId,
+  names = {},
 }: {
   taskId: string;
   currentUserId: string;
+  /** Nombre corto de los otros participantes (public_profiles). */
+  names?: Record<string, string>;
 }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [content, setContent] = useState("");
@@ -38,10 +41,15 @@ export function MessageThread({
       .channel(`messages:${taskId}`)
       .on(
         "postgres_changes",
-        { event: "INSERT", schema: "public", table: "messages", filter: `task_id=eq.${taskId}` },
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "messages",
+          filter: `task_id=eq.${taskId}`,
+        },
         (payload) => {
           setMessages((prev) => [...prev, payload.new as Message]);
-        }
+        },
       )
       .subscribe();
 
@@ -79,22 +87,41 @@ export function MessageThread({
         Mensajes
       </h2>
 
-      <div ref={listRef} className="flex max-h-[26rem] flex-col gap-2 overflow-y-auto" aria-live="polite">
+      <div
+        ref={listRef}
+        className="flex max-h-[26rem] flex-col gap-2 overflow-y-auto"
+        aria-live="polite"
+      >
         {!messages.length && (
-          <p className="text-sm text-ink/50">Aún no hay mensajes. Escribe el primero.</p>
+          <p className="text-sm text-ink/50">
+            Aún no hay mensajes. Escribe el primero.
+          </p>
         )}
-        {messages.map((m) => {
+        {messages.map((m, i) => {
           const isMine = m.sender_id === currentUserId;
+          const showName =
+            !isMine &&
+            names[m.sender_id] &&
+            messages[i - 1]?.sender_id !== m.sender_id;
           return (
             <div
               key={m.id}
-              className={`max-w-[80%] rounded-xl px-3 py-2 text-sm ${
-                isMine
-                  ? "self-end rounded-br-sm bg-night text-paper"
-                  : "self-start rounded-bl-sm bg-stone-soft/70 text-night"
-              }`}
+              className={`flex flex-col ${isMine ? "items-end" : "items-start"}`}
             >
-              {m.content}
+              {showName && (
+                <span className="mb-0.5 mt-1 px-1 text-[11.5px] font-semibold text-night/55">
+                  {names[m.sender_id]}
+                </span>
+              )}
+              <div
+                className={`max-w-[80%] rounded-xl px-3 py-2 text-sm ${
+                  isMine
+                    ? "self-end rounded-br-sm bg-night text-paper"
+                    : "self-start rounded-bl-sm bg-stone-soft/70 text-night"
+                }`}
+              >
+                {m.content}
+              </div>
             </div>
           );
         })}

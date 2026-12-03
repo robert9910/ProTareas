@@ -41,7 +41,7 @@ No hay suite de pruebas automatizadas (no hay Jest, Vitest, Playwright como depe
 ## Server Components vs Client Components
 
 - **Casi todas las páginas son Server Components** (`async function Page()`, usan `createClient()` de `src/lib/supabase/server.ts`, leen cookies de sesión y hacen queries directo en el render). Esto incluye: dashboard, perfil, tareas, detalle de tarea, admin/payments, about, home (desde el último patch, ahora es dinámica porque lee `auth.getUser()`).
-- **Componentes de cliente** (`"use client"`) son los interactivos: `LoginPage`, `RegisterPage` (formularios), `NewTaskPage`, `ProposalForm`, `ProposalActions`, `TaskCompleteButton`, `ReviewForm`, `AdvisorProfileForm`, `WhatsAppSettingsForm`, `MessageThread` (usa Supabase Realtime, necesita estar en cliente), `PaymentReviewActions`, `LogoutButton`, `Testimonials` (carrusel con scroll manual).
+- **Componentes de cliente** (`"use client"`) son los interactivos: `LoginPage`, `RegisterPage` (formularios), `NewTaskPage`, `ProposalForm`, `ProposalActions`, `DeliverableUpload`, `DeliverableReview`, `ReviewForm`, `AdvisorProfileForm`, `WhatsAppSettingsForm`, `MessageThread` (usa Supabase Realtime, necesita estar en cliente), `PaymentReviewActions`, `LogoutButton`, `Testimonials` (carrusel con scroll manual).
 - No hay uso de Server Actions (`"use server"`) en ningún punto del código: toda escritura desde cliente pasa por `supabase.from(...).insert/update` directo (protegido por RLS) o por `fetch()` a una API Route.
 
 ## Integraciones externas

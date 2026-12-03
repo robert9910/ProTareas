@@ -17,7 +17,7 @@ export type ShellRole = "student" | "advisor" | "admin" | null;
 // Solo rutas que existen. El panel del admin queda reducido a pagos
 // porque el proxy lo restringe a /admin/payments.
 export function navFor(role: ShellRole): NavItem[] {
-  if (role === "admin") return [{ href: "/admin/payments", label: "Pagos por revisar", icon: Banknote }];
+  if (role === "admin") return [{ href: "/admin/payments", label: "Pagos y asesores", icon: Banknote }];
   if (role === "advisor")
     return [
       { href: "/dashboard", label: "Inicio", icon: LayoutDashboard, exact: true },
@@ -48,7 +48,7 @@ const TITLES: [RegExp, string, string?][] = [
   [/^\/messages$/, "Mensajes"],
   [/^\/profile$/, "Perfil profesional"],
   [/^\/settings$/, "Configuración"],
-  [/^\/admin\/payments$/, "Pagos por revisar"],
+  [/^\/admin\/payments$/, "Pagos y asesores"],
 ];
 
 export function titleFor(pathname: string, role: ShellRole) {

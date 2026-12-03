@@ -1,14 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarClock, Paperclip, Star } from "lucide-react";
+import { ArrowLeft, CalendarClock, Download, Paperclip, Star } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/viewer";
 import { stageFor, STUDENT_STEPS } from "@/lib/dashboard/student";
 import { dueLabel, formatDate, formatDueDate, formatMoney, timeAgo } from "@/lib/dashboard/format";
-import type { PaymentRow, ProposalRow, TaskRow, Tone } from "@/lib/dashboard/types";
+import type { DeliverableRow, PaymentRow, ProposalRow, TaskRow, Tone } from "@/lib/dashboard/types";
+import { getDisplayNames } from "@/lib/dashboard/names";
 import { ProposalForm } from "@/components/ProposalForm";
 import { ProposalActions } from "@/components/ProposalActions";
-import { TaskCompleteButton } from "@/components/TaskCompleteButton";
+import { DeliverableUpload } from "@/components/deliverables/DeliverableUpload";
+import { DeliverableReview } from "@/components/deliverables/DeliverableReview";
 import { MessageThread } from "@/components/MessageThread";
 import { ReviewForm } from "@/components/ReviewForm";
 import { ReviewDisplay } from "@/components/ReviewDisplay";
@@ -21,6 +23,11 @@ const TASK_TONE: Record<string, { label: string; tone: Tone }> = {
   assigned: { label: "Asignada", tone: "progress" },
   completed: { label: "Completada", tone: "done" },
   cancelled: { label: "Cancelada", tone: "muted" },
+};
+const DELIVERABLE_TONE: Record<string, { label: string; tone: Tone }> = {
+  submitted: { label: "En revisión", tone: "pending" },
+  changes_requested: { label: "Cambios solicitados", tone: "alert" },
+  approved: { label: "Aprobada", tone: "done" },
 };
 const PROPOSAL_TONE: Record<string, { label: string; tone: Tone }> = {
   pending: { label: "Pendiente", tone: "pending" },
@@ -53,7 +60,7 @@ export default async function TaskDetailPage({
   const isAdvisor = viewer.role === "advisor";
 
   // RLS: el dueño ve todas las propuestas; un asesor solo la suya.
-  const [{ data: proposalData }, { data: paymentData }, { data: review }] = await Promise.all([
+  const [{ data: proposalData }, { data: paymentData }, { data: review }, { data: deliverableData }] = await Promise.all([
     supabase
       .from("proposals")
       .select("id, task_id, advisor_id, price, message, status, created_at")
@@ -63,7 +70,15 @@ export default async function TaskDetailPage({
       ? supabase.from("payments").select("id, task_id, proposal_id, status, amount, provider, created_at").eq("task_id", id)
       : Promise.resolve({ data: [] }),
     supabase.from("reviews").select("rating, comment").eq("task_id", id).maybeSingle(),
+    // RLS: solo el estudiante dueño y el asesor que entrega ven las entregas.
+    supabase
+      .from("deliverables")
+      .select("id, task_id, advisor_id, version, note, files, status, feedback, created_at, reviewed_at")
+      .eq("task_id", id)
+      .order("version", { ascending: false }),
   ]);
+  const deliverables = (deliverableData ?? []) as DeliverableRow[];
+  const latestDeliverable = deliverables[0] ?? null;
   const proposals = (proposalData ?? []) as ProposalRow[];
   const payments = (paymentData ?? []) as PaymentRow[];
 
@@ -72,6 +87,8 @@ export default async function TaskDetailPage({
     ? await supabase.from("advisor_profiles").select("user_id, subjects, bio, rating_avg").in("user_id", advisorIds)
     : { data: [] };
   const profileByAdvisor = new Map(advisorProfiles?.map((p) => [p.user_id, p]));
+  // Nombres cortos: public_profiles solo devuelve a quienes comparten la solicitud.
+  const names = await getDisplayNames(supabase, [task.student_id, ...advisorIds]);
   const paymentByProposal = new Map(payments.map((p) => [p.proposal_id, p]));
   // Comprobante en revisión o pago de Mercado Pago sin acreditar: bloquea elegir otra.
   const paymentInReview = payments.find((p) => p.status === "pending_review" || p.status === "processing");
@@ -86,7 +103,23 @@ export default async function TaskDetailPage({
   const isParticipant = isOwner || Boolean(myProposal);
   const isAcceptedAdvisor = myProposal?.status === "accepted";
   const acceptedProposal = proposals.find((p) => p.status === "accepted");
-  const stage = isOwner ? stageFor(task, proposals, payments, Boolean(review)) : null;
+  const stage = isOwner ? stageFor(task, proposals, payments, Boolean(review), latestDeliverable) : null;
+
+  // Enlaces de descarga firmados (1 h). La policy del bucket vuelve a validar quién lee.
+  const fileLinks = new Map<string, string>();
+  for (const d of deliverables) {
+    for (const f of d.files ?? []) {
+      const { data: signed } = await supabase.storage.from("deliverables").createSignedUrl(f.path, 60 * 60, { download: f.name });
+      if (signed?.signedUrl) fileLinks.set(f.path, signed.signedUrl);
+    }
+  }
+  const showDeliverables =
+    (isOwner || isAcceptedAdvisor) && (task.status === "assigned" || (task.status === "completed" && deliverables.length > 0));
+  const canUpload = isAcceptedAdvisor && task.status === "assigned" && latestDeliverable?.status !== "submitted";
+  const canReview = isOwner && task.status === "assigned" && latestDeliverable?.status === "submitted";
+  const counterpartName = isOwner
+    ? acceptedProposal && names.get(acceptedProposal.advisor_id)
+    : names.get(task.student_id);
   const status = TASK_TONE[task.status] ?? { label: task.status, tone: "muted" as Tone };
   const due = dueLabel(task.due_date);
 
@@ -157,14 +190,87 @@ export default async function TaskDetailPage({
 
       <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-12">
         <div className="flex min-w-0 flex-col gap-8">
-          {isAcceptedAdvisor && task.status === "assigned" && (
-            <section className={`${card} flex flex-col gap-3`}>
-              <p className="font-display text-[1.6rem] leading-none text-night">Entrega</p>
-              <p className="text-[14px] text-night/60">
-                Cuando hayas entregado el trabajo al estudiante (por el chat o por el medio acordado), márcalo aquí. El estudiante podrá calificarte.
-              </p>
-              <div>
-                <TaskCompleteButton taskId={task.id} />
+          {showDeliverables && (
+            <section id="entregas" className="scroll-mt-24">
+              <div className="flex items-end justify-between gap-3 border-b border-night/10 pb-3">
+                <h3 className="font-display text-[2rem] leading-none text-night">
+                  Entregas <span className="font-mono text-[13px] text-night/45">{deliverables.length}</span>
+                </h3>
+                {counterpartName && (
+                  <span className="text-[13px] text-night/55">
+                    {isOwner ? "Asesor" : "Estudiante"}: <strong className="text-night">{counterpartName}</strong>
+                  </span>
+                )}
+              </div>
+
+              <div className="mt-4 flex flex-col gap-3">
+                {!deliverables.length && (
+                  <p className="rounded-md border border-dashed border-night/20 px-5 py-6 text-center text-[14px] text-night/55">
+                    {isOwner
+                      ? "Tu asesor aún no sube una entrega. Cuando lo haga, podrás descargarla y aprobarla o pedir cambios aquí."
+                      : "Aún no has subido ninguna entrega. Sube los archivos cuando el trabajo esté listo."}
+                  </p>
+                )}
+
+                {canReview && latestDeliverable && (
+                  <DeliverableReview deliverableId={latestDeliverable.id} version={latestDeliverable.version} />
+                )}
+
+                {canUpload && (
+                  <div className={card}>
+                    {latestDeliverable?.status === "changes_requested" && (
+                      <p className="mb-3 border-l-2 border-status-rejected bg-status-rejected/[0.06] px-3 py-2 text-[13.5px] text-night">
+                        El estudiante pidió cambios en la versión {latestDeliverable.version}. Revisa su comentario abajo y sube una nueva versión.
+                      </p>
+                    )}
+                    <DeliverableUpload taskId={task.id} nextVersion={(latestDeliverable?.version ?? 0) + 1} />
+                  </div>
+                )}
+
+                {deliverables.map((d) => {
+                  const dt = DELIVERABLE_TONE[d.status] ?? { label: d.status, tone: "muted" as Tone };
+                  return (
+                    <article key={d.id} className={`${card} flex flex-col gap-3`}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="font-display text-[1.5rem] leading-none text-night">Versión {d.version}</p>
+                          <p className="mt-1 font-mono text-[10.5px] uppercase tracking-[0.14em] text-night/45">Enviada {timeAgo(d.created_at)}</p>
+                        </div>
+                        <Badge tone={dt.tone}>{dt.label}</Badge>
+                      </div>
+                      {d.note && <p className="whitespace-pre-line text-[14px] leading-relaxed text-night/75">{d.note}</p>}
+                      <ul className="flex flex-col gap-1.5">
+                        {(d.files ?? []).map((f) => {
+                          const href = fileLinks.get(f.path);
+                          return (
+                            <li key={f.path}>
+                              {href ? (
+                                <a
+                                  href={href}
+                                  className="inline-flex max-w-full items-center gap-2 rounded-md border border-night/15 bg-white/70 px-3 py-2 text-[13.5px] font-semibold text-night hover:border-night/40"
+                                >
+                                  <Download className="size-4 shrink-0" />
+                                  <span className="truncate">{f.name}</span>
+                                </a>
+                              ) : (
+                                <span className="text-[13.5px] text-night/50">{f.name} (no disponible)</span>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      {d.feedback && (
+                        <div className="border-l-2 border-night/20 pl-3 text-[13.5px] text-night/70">
+                          <p className="font-semibold text-night">
+                            {d.status === "approved" ? "Comentario del estudiante" : "Cambios solicitados"}
+                            {d.reviewed_at && <span className="font-normal text-night/45"> · {timeAgo(d.reviewed_at)}</span>}
+                          </p>
+                          <p className="mt-1 whitespace-pre-line">{d.feedback}</p>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
               </div>
             </section>
           )}
@@ -235,7 +341,7 @@ export default async function TaskDetailPage({
                       {advisorProfile && (
                         <div className="flex flex-col gap-1.5 border-l-2 border-brand/50 pl-3 text-[13.5px] text-night/65">
                           <span className="flex items-center gap-2 font-semibold text-night">
-                            Asesor
+                            {names.get(proposal.advisor_id) ?? "Asesor"}
                             {Number(advisorProfile.rating_avg) > 0 && (
                               <span className="inline-flex items-center gap-0.5 font-normal text-night/70">
                                 <Star className="size-3.5 fill-status-pending text-status-pending" />
@@ -266,7 +372,7 @@ export default async function TaskDetailPage({
 
         {isParticipant && (
           <aside className="lg:sticky lg:top-24 lg:self-start">
-            <MessageThread taskId={task.id} currentUserId={viewer.id} />
+            <MessageThread taskId={task.id} currentUserId={viewer.id} names={Object.fromEntries(names)} />
           </aside>
         )}
       </div>

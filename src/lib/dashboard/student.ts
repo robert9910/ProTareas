@@ -1,8 +1,10 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { formatMoney, plural } from "./format";
+import { getDisplayNames, latestBy } from "./names";
 import type {
   AdvisorProfileRow,
+  DeliverableRow,
   FeedEvent,
   MessageRow,
   PaymentRow,
@@ -32,6 +34,8 @@ export type StudentProject = TaskRow & {
   pendingProposals: ProposalRow[];
   acceptedProposal: ProposalRow | null;
   advisor: AdvisorProfileRow | null;
+  advisorName: string | null;
+  latestDeliverable: DeliverableRow | null;
   hasReview: boolean;
 };
 
@@ -39,7 +43,8 @@ export function stageFor(
   task: TaskRow,
   proposals: ProposalRow[],
   payments: PaymentRow[],
-  hasReview: boolean
+  hasReview: boolean,
+  latestDeliverable: DeliverableRow | null = null
 ): StudentStage {
   const pending = proposals.filter((p) => p.status === "pending");
   const inReview = payments.find((p) => p.status === "pending_review" || p.status === "processing");
@@ -51,8 +56,21 @@ export function stageFor(
     case "completed":
       return hasReview
         ? { key: "done", label: "Completado", tone: "done", step: 4, next: "Proyecto cerrado y calificado", needsAction: false }
-        : { key: "review", label: "Entrega recibida", tone: "pending", step: 4, next: "Revisa la entrega y califica a tu asesor", needsAction: true };
+        : { key: "review", label: "Califica a tu asesor", tone: "pending", step: 4, next: "Cuéntanos cómo te fue con la entrega", needsAction: true };
     case "assigned":
+      if (latestDeliverable?.status === "submitted") {
+        return {
+          key: "review",
+          label: "Entrega recibida",
+          tone: "pending",
+          step: 3,
+          next: `Revisa la versión ${latestDeliverable.version}: apruébala o pide cambios`,
+          needsAction: true,
+        };
+      }
+      if (latestDeliverable?.status === "changes_requested") {
+        return { key: "progress", label: "Cambios solicitados", tone: "progress", step: 3, next: "Tu asesor está haciendo los cambios que pediste", needsAction: false };
+      }
       return { key: "progress", label: "En desarrollo", tone: "progress", step: 3, next: "Tu asesor está trabajando en la entrega", needsAction: false };
   }
 
@@ -99,7 +117,7 @@ export const getStudentData = cache(async (studentId: string) => {
   const tasks = (taskData ?? []) as TaskRow[];
   const taskIds = tasks.map((t) => t.id);
 
-  const [proposalsRes, paymentsRes, reviewsRes, messagesRes] = taskIds.length
+  const [proposalsRes, paymentsRes, reviewsRes, messagesRes, deliverablesRes] = taskIds.length
     ? await Promise.all([
         supabase
           .from("proposals")
@@ -121,21 +139,28 @@ export const getStudentData = cache(async (studentId: string) => {
           .neq("sender_id", studentId)
           .order("created_at", { ascending: false })
           .limit(20),
+        supabase
+          .from("deliverables")
+          .select("id, task_id, advisor_id, version, note, files, status, feedback, created_at, reviewed_at")
+          .in("task_id", taskIds)
+          .order("version", { ascending: false }),
       ])
-    : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
+    : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }];
 
   const proposals = (proposalsRes.data ?? []) as ProposalRow[];
   const payments = (paymentsRes.data ?? []) as PaymentRow[];
   const reviews = (reviewsRes.data ?? []) as ReviewRow[];
   const messages = (messagesRes.data ?? []) as MessageRow[];
+  const deliverables = (deliverablesRes.data ?? []) as DeliverableRow[];
+  const latestDeliverable = latestBy(deliverables);
 
   const advisorIds = [...new Set(proposals.map((p) => p.advisor_id))];
-  const { data: profileData } = advisorIds.length
-    ? await supabase
-        .from("advisor_profiles")
-        .select("user_id, subjects, bio, hourly_rate, rating_avg")
-        .in("user_id", advisorIds)
-    : { data: [] };
+  const [{ data: profileData }, names] = await Promise.all([
+    advisorIds.length
+      ? supabase.from("advisor_profiles").select("user_id, subjects, bio, hourly_rate, rating_avg").in("user_id", advisorIds)
+      : Promise.resolve({ data: [] }),
+    getDisplayNames(supabase, advisorIds),
+  ]);
   const profiles = new Map(((profileData ?? []) as AdvisorProfileRow[]).map((p) => [p.user_id, p]));
 
   const reviewed = new Set(reviews.map((r) => r.task_id));
@@ -150,8 +175,10 @@ export const getStudentData = cache(async (studentId: string) => {
       pendingProposals: own.filter((p) => p.status === "pending"),
       acceptedProposal: accepted,
       advisor: accepted ? profiles.get(accepted.advisor_id) ?? null : null,
+      advisorName: accepted ? names.get(accepted.advisor_id) ?? null : null,
+      latestDeliverable: latestDeliverable.get(task.id) ?? null,
       hasReview,
-      stage: stageFor(task, own, payments.filter((p) => p.task_id === task.id), hasReview),
+      stage: stageFor(task, own, payments.filter((p) => p.task_id === task.id), hasReview, latestDeliverable.get(task.id) ?? null),
     };
   });
 
@@ -171,6 +198,7 @@ export const getStudentData = cache(async (studentId: string) => {
       proposals: p.pendingProposals.map((proposal) => ({
         ...proposal,
         profile: profiles.get(proposal.advisor_id) ?? null,
+        name: names.get(proposal.advisor_id) ?? null,
       })),
     }));
 
@@ -212,11 +240,25 @@ export const getStudentData = cache(async (studentId: string) => {
     ...messages.map<FeedEvent>((m) => ({
       id: `m-${m.id}`,
       kind: "message",
-      title: "Mensaje de tu asesor",
+      title: names.get(m.sender_id) ? `Mensaje de ${names.get(m.sender_id)}` : "Mensaje de tu asesor",
       detail: m.content.length > 80 ? `${m.content.slice(0, 80)}…` : m.content,
       href: `/tasks/${m.task_id}#mensajes`,
       at: m.created_at,
       tone: "progress",
+    })),
+    ...deliverables.map<FeedEvent>((d) => ({
+      id: `d-${d.id}`,
+      kind: "delivery",
+      title:
+        d.status === "approved"
+          ? "Aprobaste una entrega"
+          : d.status === "changes_requested"
+            ? "Pediste cambios en una entrega"
+            : `Nueva entrega recibida (versión ${d.version})`,
+      detail: subjectById.get(d.task_id) ?? undefined,
+      href: `/tasks/${d.task_id}#entregas`,
+      at: d.reviewed_at ?? d.created_at,
+      tone: d.status === "approved" ? "done" : d.status === "submitted" ? "pending" : "progress",
     })),
     ...reviews.map<FeedEvent>((r) => ({
       id: `r-${r.task_id}`,

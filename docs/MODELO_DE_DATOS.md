@@ -15,13 +15,13 @@ Perfil público 1:1 con `auth.users`. `id`, `email`, `role` (`student`|`advisor`
 ## `public.tasks`
 `id`, `student_id`, `subject`, `description`, `file_url`, `due_date`, `budget`, `status` (`open`|`assigned`|`completed`|`cancelled`), `created_at`.
 - RLS select: legible por cualquier autenticado.
-- RLS update: el estudiante dueño solo puede tocarla mientras `status in ('open','cancelled')` (`0004`); un asesor con una propuesta `accepted` en esa tarea puede moverla de `assigned` a `completed` — y **solo** eso, no puede forzar `assigned` directamente (endurecido en `0007`, ver más abajo).
+- RLS update: el estudiante dueño solo puede editarla o cancelarla mientras **siga** `open` (`0010`; antes `0004` no revisaba el estado actual). Desde `0010` el asesor ya no puede pasarla a `completed`: la cierra el servidor cuando el estudiante aprueba una entrega.
 - RLS delete: el estudiante dueño solo puede borrarla mientras siga `open` (endurecido en `0007`; antes se podía borrar una tarea ya pagada, arrastrando en cascada pagos/mensajes/reseñas).
 
 ## `public.proposals`
 `id`, `task_id`, `advisor_id`, `price`, `message`, `status` (`pending`|`accepted`|`rejected`), `created_at`, `unique(task_id, advisor_id)`.
 - RLS select: el asesor que la hizo o el dueño de la tarea.
-- RLS insert: `auth.uid() = advisor_id` **y** `advisor_id` distinto del `student_id` de la tarea (endurecido en `0007` — antes alguien podía "proponerse" en su propia tarea).
+- RLS insert: `auth.uid() = advisor_id`, `advisor_id` distinto del `student_id` de la tarea (`0007`) **y** la tarea debe estar `open` (`0010`).
 - RLS update: el asesor puede editar su propia propuesta **solo mientras siga `pending`**, y no puede cambiarle el `status` (endurecido en `0007` — este era el hallazgo **crítico**: antes un asesor podía poner su propia propuesta en `accepted` directo contra Supabase, sin pasar por pago ni admin). El estudiante solo puede rechazar una propuesta que siga `pending` (no una ya aceptada/pagada).
 - El paso a `accepted` **solo** lo hace la ruta `/api/payments/[id]/review` con la service role key, tras aprobar un comprobante.
 
@@ -38,6 +38,17 @@ Perfil público 1:1 con `auth.users`. `id`, `email`, `role` (`student`|`advisor`
 - Los cambios de estado (`pending_review → approved/rejected`) **solo** los hace `/api/payments/[id]/review` con service role — no hay policy de update para el cliente.
 - Columnas `mp_preference_id`/`mp_payment_id` de Mercado Pago fueron eliminadas en `0006`.
 - **`0009` (Mercado Pago de nuevo)**: estados `processing` y `refunded`; columnas `provider` (`manual`|`mercadopago`), `mp_payment_id`, `mp_status`, `paid_at`. Se elimina la policy de insert del estudiante (todas las escrituras son de servidor). Función `accept_paid_proposal(uuid)` (solo `service_role`) acepta propuesta + asigna tarea + rechaza las demás en una transacción con bloqueo.
+
+- **`0010` (pagos a asesores)**: columnas `payout_amount`, `payout_at`, `payout_note` (≤500). Las escribe solo `/api/admin/payouts` (service role) para registrar lo que el admin ya le transfirió al asesor. `/api/payments/[id]/refund` (admin) devuelve un pago aprobado (API de Mercado Pago o registro manual) y cancela la tarea si seguía `assigned`.
+
+## `public.public_profiles` (nueva en `0010`)
+`user_id` (PK → users), `display_name` (nombre corto, "Ana T."), `updated_at`.
+- Se llena con el trigger `on_auth_user_profile_sync` (función `sync_public_profile`, security definer) al crear la cuenta o cambiar `full_name`; `short_display_name()` arma el nombre corto. Nunca guarda correo ni teléfono.
+- RLS select: uno mismo, el estudiante de una solicitud en la que el asesor propuso, y ese asesor. Sin policies de escritura.
+
+## `public.deliverables` (nueva en `0010`)
+`id`, `task_id`, `advisor_id`, `version` (`unique(task_id, version)`), `note` (≤2000), `files` (jsonb `[{path, name, size}]`), `status` (`submitted`|`changes_requested`|`approved`), `feedback` (≤2000), `created_at`, `reviewed_at`.
+- RLS select: el asesor que entregó o el estudiante dueño. Sin policies de escritura: las inserta/actualiza el servidor (`src/app/(app)/tasks/[id]/deliverables.ts`) tras validar sesión, rol y estado.
 
 ## `public.reviews`
 `id`, `task_id` (único — una reseña por tarea), `student_id`, `advisor_id`, `rating` (1-5), `comment`, `created_at`.
@@ -59,11 +70,12 @@ Perfil público 1:1 con `auth.users`. `id`, `email`, `role` (`student`|`advisor`
 | Bucket | Público | Convención de ruta | Políticas |
 |---|---|---|---|
 | `task-files` | No | `{student_id}/{task_id}/{filename}` | Dueño sube/edita/borra; cualquier autenticado puede leer (los asesores necesitan verlos). Límite 15 MB, tipos: imágenes, PDF, Word (`0007`). |
+| `deliverables` | No | `{task_id}/{carpeta aleatoria}/{archivo}` | Sube solo el asesor aceptado de una tarea `assigned`; leen el estudiante dueño y ese asesor. Límite 50 MB; PDF, Office, ZIP, imágenes, texto y `octet-stream` (`0010`). |
 | `payment-proofs` | No | `{student_id}/{proposal_id}/{filename}` | El estudiante dueño sube y lee su propio comprobante; el admin lee cualquiera vía service role (signed URLs). Límite 10 MB, solo imágenes (`0007`). |
 
 ## Funciones `security definer`
 
-Todas con `set search_path = public` (evita hijacking de search_path): `handle_new_user`, `is_task_participant`, `update_advisor_rating`. Ninguna usa SQL dinámico ni concatenación de strings — no hay vector de inyección SQL identificado en triggers/funciones.
+Todas con `set search_path = public` (evita hijacking de search_path): `handle_new_user`, `is_task_participant`, `update_advisor_rating`, `accept_paid_proposal` (`0009`), `sync_public_profile` (`0010`). Ninguna usa SQL dinámico ni concatenación de strings — no hay vector de inyección SQL identificado en triggers/funciones.
 
 ## Resumen de integridad referencial
 

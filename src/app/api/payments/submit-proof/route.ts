@@ -54,6 +54,23 @@ export async function POST(request: Request) {
     .eq("proposal_id", proposal.id)
     .maybeSingle();
 
+  // Solo un comprobante en revisión por solicitud: evita pagar dos
+  // propuestas distintas de la misma tarea mientras se verifica una.
+  const { data: otherInReview } = await admin
+    .from("payments")
+    .select("id")
+    .eq("task_id", task.id)
+    .eq("status", "pending_review")
+    .neq("proposal_id", proposal.id)
+    .limit(1);
+
+  if (otherInReview?.length) {
+    return NextResponse.json(
+      { error: "Ya enviaste un comprobante para otra propuesta de esta solicitud. Espera su revisión." },
+      { status: 409 }
+    );
+  }
+
   if (existingPayment?.status === "approved") {
     return NextResponse.json({ error: "Esta propuesta ya fue pagada." }, { status: 409 });
   }

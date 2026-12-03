@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { UserCircle, Star } from "lucide-react";
+import { Star } from "lucide-react";
+import { Eyebrow, Page } from "@/components/dashboard/ui";
 import { createClient } from "@/lib/supabase/server";
 import { AdvisorProfileForm } from "@/components/AdvisorProfileForm";
 import { WhatsAppSettingsForm } from "@/components/WhatsAppSettingsForm";
@@ -43,41 +44,51 @@ export default async function ProfilePage() {
     .eq("advisor_id", user.id);
 
   return (
-    <main className="mx-auto flex max-w-lg flex-col gap-6 px-4 py-10">
-      <div className="flex items-center gap-2">
-        <span className="flex size-9 items-center justify-center rounded-lg bg-brand/10">
-          <UserCircle className="size-5 text-brand-dark" />
-        </span>
-        <h1 className="text-3xl font-extrabold tracking-tight text-ink">Mi perfil</h1>
-      </div>
-      <p className="text-sm text-ink/50">
-        Los estudiantes verán esta información cuando envíes una propuesta.
-      </p>
+    <Page>
+      <div className="grid gap-10 lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-14">
+        <aside className="flex flex-col gap-5 lg:sticky lg:top-24 lg:self-start">
+          <div>
+            <Eyebrow>Perfil profesional</Eyebrow>
+            <h2 className="mt-2 font-display text-[2.6rem] leading-none text-night">Así te ven los estudiantes</h2>
+            <p className="mt-3 text-[14.5px] leading-relaxed text-night/60">
+              Tus materias, descripción, tarifa y calificación aparecen junto a cada propuesta que envías.
+            </p>
+          </div>
+          <div className="rounded-md bg-night p-5 text-paper">
+            <p className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-paper/45">Calificación</p>
+            {advisorProfile?.rating_avg ? (
+              <p className="mt-2 flex items-center gap-2 font-display text-[2.6rem] leading-none">
+                <Star className="size-6 fill-status-pending text-status-pending" />
+                {Number(advisorProfile.rating_avg).toFixed(1)}
+              </p>
+            ) : (
+              <p className="mt-2 font-display text-2xl leading-tight">Aún sin calificaciones</p>
+            )}
+            <p className="mt-1 text-[13px] text-paper/55">
+              {reviewCount ?? 0} {reviewCount === 1 ? "calificación" : "calificaciones"} de estudiantes
+            </p>
+          </div>
+          <p className="text-[12.5px] leading-relaxed text-night/45">
+            Tu nombre se edita en Configuración. La plataforma todavía no maneja foto, portafolio ni lista de herramientas: puedes mencionarlos en tu descripción.
+          </p>
+        </aside>
 
-      {advisorProfile?.rating_avg ? (
-        <div className="flex items-center gap-2 rounded-xl border border-ink/10 bg-white px-4 py-3 shadow-md shadow-ink/5">
-          <Star className="size-5 fill-status-pending text-status-pending" />
-          <span className="font-bold text-ink">{advisorProfile.rating_avg}</span>
-          <span className="text-sm text-ink/50">
-            ({reviewCount ?? 0} {reviewCount === 1 ? "calificación" : "calificaciones"})
-          </span>
+        <div className="flex min-w-0 flex-col gap-8">
+          <AdvisorProfileForm
+            userId={user.id}
+            initialSubjects={advisorProfile?.subjects?.join(", ") ?? ""}
+            initialBio={advisorProfile?.bio ?? ""}
+            initialHourlyRate={advisorProfile?.hourly_rate?.toString() ?? ""}
+          />
+          <div id="whatsapp" className="scroll-mt-24">
+            <WhatsAppSettingsForm
+              userId={user.id}
+              initialPhone={notificationSettings?.whatsapp_phone ?? ""}
+              initialEnabled={notificationSettings?.notify_new_tasks ?? true}
+            />
+          </div>
         </div>
-      ) : (
-        <p className="text-sm text-ink/50">Aún no tienes calificaciones.</p>
-      )}
-
-      <AdvisorProfileForm
-        userId={user.id}
-        initialSubjects={advisorProfile?.subjects?.join(", ") ?? ""}
-        initialBio={advisorProfile?.bio ?? ""}
-        initialHourlyRate={advisorProfile?.hourly_rate?.toString() ?? ""}
-      />
-
-      <WhatsAppSettingsForm
-        userId={user.id}
-        initialPhone={notificationSettings?.whatsapp_phone ?? ""}
-        initialEnabled={notificationSettings?.notify_new_tasks ?? true}
-      />
-    </main>
+      </div>
+    </Page>
   );
 }

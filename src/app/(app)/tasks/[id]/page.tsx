@@ -1,129 +1,110 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, Calendar, DollarSign, Paperclip, Star } from "lucide-react";
+import { notFound } from "next/navigation";
+import { ArrowLeft, CalendarClock, Paperclip, Star } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { getViewer } from "@/lib/viewer";
+import { stageFor, STUDENT_STEPS } from "@/lib/dashboard/student";
+import { dueLabel, formatDate, formatDueDate, formatMoney, timeAgo } from "@/lib/dashboard/format";
+import type { PaymentRow, ProposalRow, TaskRow, Tone } from "@/lib/dashboard/types";
 import { ProposalForm } from "@/components/ProposalForm";
 import { ProposalActions } from "@/components/ProposalActions";
-import { TaskStatusBadge, ProposalStatusBadge, taskBorderClass } from "@/components/StatusBadge";
 import { TaskCompleteButton } from "@/components/TaskCompleteButton";
 import { MessageThread } from "@/components/MessageThread";
 import { ReviewForm } from "@/components/ReviewForm";
 import { ReviewDisplay } from "@/components/ReviewDisplay";
+import { Badge, Eyebrow, Page } from "@/components/dashboard/ui";
 import { card } from "@/lib/ui";
 
-export default async function TaskDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+const TASK_TONE: Record<string, { label: string; tone: Tone }> = {
+  open: { label: "Abierta", tone: "open" },
+  assigned: { label: "Asignada", tone: "progress" },
+  completed: { label: "Completada", tone: "done" },
+  cancelled: { label: "Cancelada", tone: "muted" },
+};
+const PROPOSAL_TONE: Record<string, { label: string; tone: Tone }> = {
+  pending: { label: "Pendiente", tone: "pending" },
+  accepted: { label: "Aceptada", tone: "done" },
+  rejected: { label: "Rechazada", tone: "muted" },
+};
+
+export default async function TaskDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const viewer = await getViewer();
   const supabase = await createClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const { data: task } = await supabase
+  const { data: taskData } = await supabase
     .from("tasks")
-    .select("id, subject, description, budget, due_date, status, student_id, file_url")
+    .select("id, subject, description, budget, due_date, status, student_id, file_url, created_at")
     .eq("id", id)
     .single();
 
-  if (!task) {
-    notFound();
-  }
+  if (!taskData) notFound();
+  const task = taskData as TaskRow;
 
-  const { data: profile } = await supabase
-    .from("users")
-    .select("role")
-    .eq("id", user.id)
-    .single();
+  const isOwner = viewer.id === task.student_id;
+  const isAdvisor = viewer.role === "advisor";
 
-  const isOwner = user.id === task.student_id;
-  const isAdvisor = profile?.role === "advisor";
+  // RLS: el dueño ve todas las propuestas; un asesor solo la suya.
+  const [{ data: proposalData }, { data: paymentData }, { data: review }] = await Promise.all([
+    supabase
+      .from("proposals")
+      .select("id, task_id, advisor_id, price, message, status, created_at")
+      .eq("task_id", id)
+      .order("created_at", { ascending: true }),
+    isOwner
+      ? supabase.from("payments").select("id, task_id, proposal_id, status, amount, created_at").eq("task_id", id)
+      : Promise.resolve({ data: [] }),
+    supabase.from("reviews").select("rating, comment").eq("task_id", id).maybeSingle(),
+  ]);
+  const proposals = (proposalData ?? []) as ProposalRow[];
+  const payments = (paymentData ?? []) as PaymentRow[];
 
-  const { data: proposals } = await supabase
-    .from("proposals")
-    .select("id, advisor_id, price, message, status, created_at")
-    .eq("task_id", id)
-    .order("created_at", { ascending: true });
-
-  const advisorIds = proposals?.map((p) => p.advisor_id) ?? [];
+  const advisorIds = proposals.map((p) => p.advisor_id);
   const { data: advisorProfiles } = advisorIds.length
-    ? await supabase
-        .from("advisor_profiles")
-        .select("user_id, subjects, bio, rating_avg")
-        .in("user_id", advisorIds)
+    ? await supabase.from("advisor_profiles").select("user_id, subjects, bio, rating_avg").in("user_id", advisorIds)
     : { data: [] };
-
   const profileByAdvisor = new Map(advisorProfiles?.map((p) => [p.user_id, p]));
-
-  const { data: payments } = isOwner
-    ? await supabase
-        .from("payments")
-        .select("id, proposal_id, status")
-        .eq("task_id", id)
-    : { data: [] };
-
-  const paymentByProposal = new Map(payments?.map((p) => [p.proposal_id, p]));
+  const paymentByProposal = new Map(payments.map((p) => [p.proposal_id, p]));
+  const paymentInReview = payments.find((p) => p.status === "pending_review");
 
   let fileUrl: string | null = null;
   if (task.file_url) {
-    const { data: signed } = await supabase.storage
-      .from("task-files")
-      .createSignedUrl(task.file_url, 60 * 60);
+    const { data: signed } = await supabase.storage.from("task-files").createSignedUrl(task.file_url, 60 * 60);
     fileUrl = signed?.signedUrl ?? null;
   }
 
-  const myProposal = proposals?.find((p) => p.advisor_id === user.id);
+  const myProposal = proposals.find((p) => p.advisor_id === viewer.id);
   const isParticipant = isOwner || Boolean(myProposal);
   const isAcceptedAdvisor = myProposal?.status === "accepted";
-  const acceptedProposal = proposals?.find((p) => p.status === "accepted");
+  const acceptedProposal = proposals.find((p) => p.status === "accepted");
+  const stage = isOwner ? stageFor(task, proposals, payments, Boolean(review)) : null;
+  const status = TASK_TONE[task.status] ?? { label: task.status, tone: "muted" as Tone };
+  const due = dueLabel(task.due_date);
 
-  const { data: review } = await supabase
-    .from("reviews")
-    .select("rating, comment")
-    .eq("task_id", id)
-    .maybeSingle();
+  const back = isOwner
+    ? { href: "/tasks", label: "Mis proyectos" }
+    : isAcceptedAdvisor
+      ? { href: "/tasks/accepted", label: "Mis proyectos" }
+      : { href: "/tasks", label: "Oportunidades" };
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-10">
-      <Link
-        href="/tasks"
-        className="flex items-center gap-1 text-sm font-semibold text-brand-dark hover:underline"
-      >
+    <Page>
+      <Link href={back.href} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-night/55 transition hover:text-night">
         <ArrowLeft className="size-4" />
-        Volver a tareas
+        {back.label}
       </Link>
 
-      <div className={`flex flex-col gap-2 border-l-4 ${taskBorderClass(task.status)} ${card}`}>
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-2xl font-extrabold tracking-tight text-ink">{task.subject}</h1>
-          <TaskStatusBadge status={task.status} />
-        </div>
-        <p className="text-sm text-ink/70">{task.description}</p>
-        <div className="flex flex-wrap gap-x-5 gap-y-1 pt-1 text-sm text-ink/50">
-          {task.budget && (
-            <span className="flex items-center gap-1 font-semibold text-ink/70">
-              <DollarSign className="size-4" />
-              Presupuesto: ${task.budget}
-            </span>
-          )}
-          {task.due_date && (
-            <span className="flex items-center gap-1">
-              <Calendar className="size-4" />
-              {new Date(task.due_date).toLocaleDateString()}
-            </span>
-          )}
+      <header className="mt-6 grid gap-6 border-b border-night/10 pb-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-12">
+        <div className="min-w-0 motion-safe:animate-[rise_0.5s_both]">
+          <Eyebrow>Solicitud · publicada {formatDate(task.created_at)}</Eyebrow>
+          <h2 className="mt-3 font-display text-[2.4rem] leading-[1] tracking-[-0.01em] text-night sm:text-[3rem]">{task.subject}</h2>
+          <p className="mt-4 max-w-2xl whitespace-pre-line text-[15px] leading-relaxed text-night/70">{task.description}</p>
           {fileUrl && (
             <a
               href={fileUrl}
               target="_blank"
-              className="flex items-center gap-1 font-medium text-brand-dark hover:underline"
+              rel="noreferrer"
+              className="mt-5 inline-flex items-center gap-2 rounded-md border border-night/15 bg-white/70 px-3 py-2 text-[13.5px] font-semibold text-night hover:border-night/40"
             >
               <Paperclip className="size-4" />
               Ver archivo adjunto
@@ -131,107 +112,147 @@ export default async function TaskDetailPage({
           )}
         </div>
 
-        {isAcceptedAdvisor && task.status === "assigned" && (
-          <div className="pt-2">
-            <TaskCompleteButton taskId={task.id} />
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-5 self-start rounded-md bg-night p-5 text-paper lg:grid-cols-1">
+          <div className="col-span-2 lg:col-span-1">
+            <dt className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-paper/45">Estado</dt>
+            <dd className="mt-2">
+              <span className="rounded-full bg-paper px-2.5 py-1 text-[12px] font-semibold text-night">{stage?.label ?? status.label}</span>
+            </dd>
+            {stage && stage.key !== "cancelled" && (
+              <div className="mt-4">
+                <div className="flex items-center gap-1">
+                  {STUDENT_STEPS.map((s, i) => (
+                    <span key={s} title={s} className={`h-1 flex-1 rounded-full ${i <= stage.step ? "bg-brand" : "bg-paper/20"}`} />
+                  ))}
+                </div>
+                <p className="mt-2 text-[13px] text-paper/70">{stage.next}</p>
+              </div>
+            )}
           </div>
+          <div>
+            <dt className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-paper/45">Presupuesto</dt>
+            <dd className="mt-1 font-display text-[1.8rem] leading-none">{formatMoney(task.budget) ?? "—"}</dd>
+          </div>
+          <div>
+            <dt className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-paper/45">Fecha límite</dt>
+            <dd className="mt-1 font-display text-[1.8rem] leading-none">{formatDueDate(task.due_date) ?? "—"}</dd>
+            {due && (task.status === "open" || task.status === "assigned") && (
+              <p className="mt-1 flex items-center gap-1 text-[12px] text-paper/60">
+                <CalendarClock className="size-3" />
+                {due}
+              </p>
+            )}
+          </div>
+        </dl>
+      </header>
+
+      <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-12">
+        <div className="flex min-w-0 flex-col gap-8">
+          {isAcceptedAdvisor && task.status === "assigned" && (
+            <section className={`${card} flex flex-col gap-3`}>
+              <p className="font-display text-[1.6rem] leading-none text-night">Entrega</p>
+              <p className="text-[14px] text-night/60">
+                Cuando hayas entregado el trabajo al estudiante (por el chat o por el medio acordado), márcalo aquí. El estudiante podrá calificarte.
+              </p>
+              <div>
+                <TaskCompleteButton taskId={task.id} />
+              </div>
+            </section>
+          )}
+
+          {task.status === "completed" &&
+            (review ? (
+              <ReviewDisplay rating={review.rating} comment={review.comment} />
+            ) : (
+              isOwner &&
+              acceptedProposal && <ReviewForm taskId={task.id} studentId={viewer.id} advisorId={acceptedProposal.advisor_id} />
+            ))}
+
+          {isAdvisor && !isOwner && (
+            <>
+              {myProposal ? (
+                <section className={`${card} flex flex-wrap items-center justify-between gap-3`}>
+                  <div>
+                    <p className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-night/45">Tu propuesta · {timeAgo(myProposal.created_at)}</p>
+                    <p className="mt-1 font-display text-[2rem] leading-none text-night">{formatMoney(myProposal.price)}</p>
+                    {myProposal.message && <p className="mt-2 max-w-xl text-[14px] text-night/65">“{myProposal.message}”</p>}
+                  </div>
+                  <Badge tone={PROPOSAL_TONE[myProposal.status]?.tone ?? "muted"}>{PROPOSAL_TONE[myProposal.status]?.label ?? myProposal.status}</Badge>
+                </section>
+              ) : task.status === "open" ? (
+                <ProposalForm taskId={task.id} budgetLabel={formatMoney(task.budget)} />
+              ) : (
+                <p className="border-l-2 border-night/20 bg-white/60 px-4 py-3 text-[14px] text-night/65">
+                  Esta solicitud ya no admite propuestas ({status.label.toLowerCase()}).
+                </p>
+              )}
+            </>
+          )}
+
+          {isOwner && (
+            <section id="propuestas" className="scroll-mt-24">
+              <div className="flex items-end justify-between border-b border-night/10 pb-3">
+                <h3 className="font-display text-[2rem] leading-none text-night">
+                  Propuestas <span className="font-mono text-[13px] text-night/45">{proposals.length}</span>
+                </h3>
+              </div>
+              {paymentInReview && (
+                <p className="mt-4 border-l-2 border-status-pending bg-status-pending/[0.08] px-4 py-3 text-[14px] text-night">
+                  Estamos verificando tu comprobante. Mientras tanto no puedes elegir otra propuesta.
+                </p>
+              )}
+              {!proposals.length && (
+                <p className="mt-4 rounded-md border border-dashed border-night/20 px-5 py-8 text-center text-[14px] text-night/55">
+                  Aún no has recibido propuestas. Te avisaremos aquí y en tus notificaciones.
+                </p>
+              )}
+              <div className="mt-4 flex flex-col gap-3">
+                {proposals.map((proposal) => {
+                  const advisorProfile = profileByAdvisor.get(proposal.advisor_id);
+                  const blocked = Boolean(paymentInReview && paymentInReview.proposal_id !== proposal.id);
+                  const pt = PROPOSAL_TONE[proposal.status] ?? { label: proposal.status, tone: "muted" as Tone };
+                  return (
+                    <article id={`propuesta-${proposal.id}`} key={proposal.id} className={`${card} scroll-mt-24 flex flex-col gap-3 target:ring-2 target:ring-brand`}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="font-display text-[2rem] leading-none text-night">{formatMoney(proposal.price)}</p>
+                          <p className="mt-1 font-mono text-[10.5px] uppercase tracking-[0.14em] text-night/45">Enviada {timeAgo(proposal.created_at)}</p>
+                        </div>
+                        <Badge tone={pt.tone}>{pt.label}</Badge>
+                      </div>
+                      {advisorProfile && (
+                        <div className="flex flex-col gap-1.5 border-l-2 border-brand/50 pl-3 text-[13.5px] text-night/65">
+                          <span className="flex items-center gap-2 font-semibold text-night">
+                            Asesor
+                            {Number(advisorProfile.rating_avg) > 0 && (
+                              <span className="inline-flex items-center gap-0.5 font-normal text-night/70">
+                                <Star className="size-3.5 fill-status-pending text-status-pending" />
+                                {Number(advisorProfile.rating_avg).toFixed(1)}
+                              </span>
+                            )}
+                          </span>
+                          {advisorProfile.subjects?.length > 0 && <span>{advisorProfile.subjects.join(" · ")}</span>}
+                          {advisorProfile.bio && <span className="leading-relaxed">{advisorProfile.bio}</span>}
+                        </div>
+                      )}
+                      {proposal.message && <p className="text-[14px] leading-relaxed text-night/75">“{proposal.message}”</p>}
+                      {proposal.status === "pending" && task.status === "open" && !blocked && (
+                        <ProposalActions proposalId={proposal.id} studentId={viewer.id} payment={paymentByProposal.get(proposal.id) ?? null} />
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+        </div>
+
+        {isParticipant && (
+          <aside className="lg:sticky lg:top-24 lg:self-start">
+            <MessageThread taskId={task.id} currentUserId={viewer.id} />
+          </aside>
         )}
       </div>
-
-      {task.status === "completed" && (
-        <>
-          {review ? (
-            <ReviewDisplay rating={review.rating} comment={review.comment} />
-          ) : (
-            isOwner &&
-            acceptedProposal && (
-              <ReviewForm
-                taskId={task.id}
-                studentId={user.id}
-                advisorId={acceptedProposal.advisor_id}
-              />
-            )
-          )}
-        </>
-      )}
-
-      {isAdvisor && !isOwner && (
-        <>
-          {myProposal ? (
-            <div className={`flex items-center justify-between text-sm ${card}`}>
-              <span className="text-ink/70">
-                Ya enviaste una propuesta de{" "}
-                <strong className="text-ink">${myProposal.price}</strong>
-              </span>
-              <ProposalStatusBadge status={myProposal.status} />
-            </div>
-          ) : (
-            <ProposalForm taskId={task.id} />
-          )}
-        </>
-      )}
-
-      {isOwner && (
-        <div className="flex flex-col gap-3">
-          <h2 className="text-lg font-bold text-ink">
-            Propuestas ({proposals?.length ?? 0})
-          </h2>
-          {!proposals?.length && (
-            <div className="rounded-2xl border-2 border-dashed border-ink/15 bg-surface-alt px-4 py-8 text-center text-sm text-ink/50">
-              Aún no has recibido propuestas.
-            </div>
-          )}
-          {proposals?.map((proposal) => {
-            const advisorProfile = profileByAdvisor.get(proposal.advisor_id);
-            return (
-              <div
-                key={proposal.id}
-                className={`flex flex-col gap-2 border-l-4 ${taskBorderClass(
-                  proposal.status === "accepted"
-                    ? "completed"
-                    : proposal.status === "rejected"
-                      ? "cancelled"
-                      : "assigned"
-                )} ${card}`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-lg font-bold text-ink">${proposal.price}</span>
-                  <ProposalStatusBadge status={proposal.status} />
-                </div>
-                {advisorProfile && (
-                  <div className="flex flex-col gap-1 rounded-lg bg-surface-alt p-3 text-sm text-ink/60">
-                    {advisorProfile.subjects?.length > 0 && (
-                      <span>
-                        <span className="font-semibold text-ink/80">Materias:</span>{" "}
-                        {advisorProfile.subjects.join(", ")}
-                      </span>
-                    )}
-                    {advisorProfile.bio && <span>{advisorProfile.bio}</span>}
-                    {advisorProfile.rating_avg > 0 && (
-                      <span className="flex items-center gap-1 font-semibold text-ink/80">
-                        <Star className="size-3.5 fill-status-pending text-status-pending" />
-                        {advisorProfile.rating_avg}
-                      </span>
-                    )}
-                  </div>
-                )}
-                {proposal.message && (
-                  <p className="text-sm text-ink/70">{proposal.message}</p>
-                )}
-                {proposal.status === "pending" && (
-                  <ProposalActions
-                    proposalId={proposal.id}
-                    studentId={user.id}
-                    payment={paymentByProposal.get(proposal.id) ?? null}
-                  />
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {isParticipant && <MessageThread taskId={task.id} currentUserId={user.id} />}
-    </main>
+    </Page>
   );
 }

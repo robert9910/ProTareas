@@ -1,65 +1,57 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Send } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
-import { btnPrimary, inputClass, card } from "@/lib/ui";
+import { Loader2, Send } from "lucide-react";
+import { submitProposal } from "@/app/(app)/tasks/[id]/actions";
+import { inputClass, card } from "@/lib/ui";
 
-export function ProposalForm({ taskId }: { taskId: string }) {
+export function ProposalForm({ taskId, budgetLabel }: { taskId: string; budgetLabel?: string | null }) {
   const router = useRouter();
   const [price, setPrice] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const busy = useRef(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy.current) return; // evita envíos duplicados
     setError(null);
+    busy.current = true;
     setLoading(true);
 
-    const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const result = await submitProposal(taskId, Number(price), message);
 
-    if (!user) {
-      setError("Debes iniciar sesión.");
+    if (!result.ok) {
+      setError(result.error);
       setLoading(false);
+      busy.current = false;
       return;
     }
-
-    const { error: insertError } = await supabase.from("proposals").insert({
-      task_id: taskId,
-      advisor_id: user.id,
-      price: Number(price),
-      message,
-    });
-
-    setLoading(false);
-
-    if (insertError) {
-      setError(insertError.message);
-      return;
-    }
-
     router.refresh();
   }
 
   return (
-    <form onSubmit={handleSubmit} className={`flex flex-col gap-3 ${card}`}>
-      <h2 className="text-lg font-bold text-ink">Enviar propuesta</h2>
+    <form onSubmit={handleSubmit} className={`flex flex-col gap-4 ${card}`}>
+      <div>
+        <h2 className="font-display text-[1.7rem] leading-none text-night">Enviar propuesta</h2>
+        <p className="mt-1.5 text-[13.5px] text-night/55">
+          {budgetLabel ? `El estudiante indicó un presupuesto de ${budgetLabel}. ` : ""}Tu precio y tu mensaje los verá solo el estudiante.
+        </p>
+      </div>
 
       <div className="flex flex-col gap-1">
-        <label htmlFor="price" className="text-sm font-semibold text-ink">
-          Precio
+        <label htmlFor="price" className="text-sm font-semibold text-night">
+          Precio (MXN)
         </label>
         <input
           id="price"
           type="number"
-          min="0"
+          min="1"
           step="0.01"
           required
+          inputMode="decimal"
           value={price}
           onChange={(e) => setPrice(e.target.value)}
           className={inputClass}
@@ -67,23 +59,29 @@ export function ProposalForm({ taskId }: { taskId: string }) {
       </div>
 
       <div className="flex flex-col gap-1">
-        <label htmlFor="message" className="text-sm font-semibold text-ink">
-          Mensaje
+        <label htmlFor="message" className="text-sm font-semibold text-night">
+          Mensaje para el estudiante
         </label>
         <textarea
           id="message"
-          rows={3}
+          rows={4}
+          maxLength={2000}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
+          placeholder="Cómo lo resolverías, en cuánto tiempo y tu experiencia en el tema."
           className={inputClass}
         />
       </div>
 
-      {error && <p className="text-sm font-medium text-status-rejected">{error}</p>}
+      {error && (
+        <p role="alert" className="border-l-2 border-status-rejected bg-status-rejected/[0.06] px-3 py-2 text-sm text-night">
+          {error}
+        </p>
+      )}
 
-      <button type="submit" disabled={loading} className={btnPrimary}>
-        <Send className="size-4" />
-        {loading ? "Enviando..." : "Enviar propuesta"}
+      <button type="submit" disabled={loading} className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-night px-5 text-[14px] font-semibold text-paper transition hover:bg-night-soft disabled:opacity-50">
+        {loading ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+        {loading ? "Enviando…" : "Enviar propuesta"}
       </button>
     </form>
   );

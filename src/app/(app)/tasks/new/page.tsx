@@ -81,12 +81,16 @@ export default function NewTaskPage() {
   }
 
   return (
-    <main className="mx-auto flex max-w-lg flex-col gap-6 px-4 py-10">
-      <h1 className="text-3xl font-extrabold tracking-tight text-ink">Publicar tarea</h1>
+    <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 pb-20 pt-8 sm:px-6 lg:pt-12">
+      <div>
+        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-night/45">Nueva solicitud</p>
+        <h2 className="mt-2 font-display text-[2.6rem] leading-none text-night sm:text-[3rem]">Cuéntanos qué necesitas</h2>
+        <p className="mt-3 text-[15px] text-night/60">Publicar es gratis. Los asesores te enviarán propuestas y tú eliges.</p>
+      </div>
 
       <form onSubmit={handleSubmit} className={`flex flex-col gap-4 ${card}`}>
         <div className="flex flex-col gap-1">
-          <label htmlFor="subject" className="text-sm font-semibold text-ink">
+          <label htmlFor="subject" className="text-sm font-semibold text-night">
             Materia
           </label>
           <input
@@ -100,7 +104,7 @@ export default function NewTaskPage() {
         </div>
 
         <div className="flex flex-col gap-1">
-          <label htmlFor="description" className="text-sm font-semibold text-ink">
+          <label htmlFor="description" className="text-sm font-semibold text-night">
             Descripción
           </label>
           <textarea
@@ -114,7 +118,7 @@ export default function NewTaskPage() {
         </div>
 
         <div className="flex flex-col gap-1">
-          <label htmlFor="budget" className="text-sm font-semibold text-ink">
+          <label htmlFor="budget" className="text-sm font-semibold text-night">
             Presupuesto
           </label>
           <input
@@ -129,7 +133,7 @@ export default function NewTaskPage() {
         </div>
 
         <div className="flex flex-col gap-1">
-          <label htmlFor="dueDate" className="text-sm font-semibold text-ink">
+          <label htmlFor="dueDate" className="text-sm font-semibold text-night">
             Fecha límite
           </label>
           <input
@@ -142,7 +146,7 @@ export default function NewTaskPage() {
         </div>
 
         <div className="flex flex-col gap-1">
-          <label htmlFor="file" className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+          <label htmlFor="file" className="flex items-center gap-1.5 text-sm font-semibold text-night">
             <Paperclip className="size-4" />
             Archivo (opcional)
           </label>
@@ -151,9 +155,9 @@ export default function NewTaskPage() {
             type="file"
             accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            className="text-sm text-ink/60 file:mr-3 file:rounded-lg file:border-0 file:bg-brand/10 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-brand-dark hover:file:bg-brand/20"
+            className="text-sm text-night/60 file:mr-3 file:rounded-lg file:border-0 file:bg-brand/10 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-brand-dark hover:file:bg-brand/20"
           />
-          <p className="text-xs text-ink/40">Imagen, PDF o Word. Máximo 15 MB.</p>
+          <p className="text-xs text-night/40">Imagen, PDF o Word. Máximo 15 MB.</p>
         </div>
 
         {error && <p className="text-sm font-medium text-status-rejected">{error}</p>}

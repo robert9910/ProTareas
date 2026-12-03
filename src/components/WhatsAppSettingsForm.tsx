@@ -60,15 +60,15 @@ export function WhatsAppSettingsForm({
     <form onSubmit={handleSubmit} className={`flex flex-col gap-4 ${card}`}>
       <div className="flex items-center gap-2">
         <BellRing className="size-5 text-brand-dark" />
-        <h2 className="text-lg font-bold text-ink">Avisos por WhatsApp</h2>
+        <h3 className="font-display text-[1.7rem] leading-none text-night">Avisos por WhatsApp</h3>
       </div>
-      <p className="text-sm text-ink/60">
+      <p className="text-sm text-night/60">
         Te mandamos un mensaje cada vez que un estudiante publica una tarea nueva, para que
         seas de los primeros en enviar propuesta. Tu número no se muestra a los estudiantes.
       </p>
 
       <div className="flex flex-col gap-1">
-        <label htmlFor="whatsapp" className="text-sm font-semibold text-ink">
+        <label htmlFor="whatsapp" className="text-sm font-semibold text-night">
           Número de WhatsApp
         </label>
         <input
@@ -81,10 +81,10 @@ export function WhatsAppSettingsForm({
           onChange={(e) => setPhone(e.target.value)}
           className={inputClass}
         />
-        <p className="text-xs text-ink/40">10 dígitos. Si no es de México, inclúyele la lada del país.</p>
+        <p className="text-xs text-night/40">10 dígitos. Si no es de México, inclúyele la lada del país.</p>
       </div>
 
-      <label className="flex items-center gap-2 text-sm text-ink/80">
+      <label className="flex items-center gap-2 text-sm text-night/80">
         <input
           type="checkbox"
           checked={enabled}

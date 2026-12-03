@@ -16,18 +16,20 @@ Las cuatro páginas de acceso comparten `src/app/(auth)/layout.tsx` (panel edito
 | `/terms` | `src/app/terms/page.tsx` | Server Component | Términos de Servicio. |
 | `/privacy` | `src/app/privacy/page.tsx` | Server Component | Aviso de Privacidad. |
 
-## Páginas autenticadas (grupo `(app)`, layout con NavBar)
+## Páginas autenticadas (grupo `(app)`, layout con AppShell: barra lateral + barra superior)
 
 Todas requieren sesión (si no, el middleware y cada página redirigen a `/login`).
 
 | Ruta | Archivo | Rol esperado | Descripción |
 |---|---|---|---|
-| `/dashboard` | `src/app/(app)/dashboard/page.tsx` | estudiante o asesor | Panel de bienvenida con accesos directos; si es asesor y no tiene WhatsApp registrado, muestra recordatorio. Si es estudiante, muestra testimonios. |
-| `/tasks` | `src/app/(app)/tasks/page.tsx` | ambos | Estudiante ve sus propias tareas; asesor ve tareas abiertas de todos. |
+| `/dashboard` | `src/app/(app)/dashboard/page.tsx` | estudiante o asesor | Panel por rol. Estudiante: métricas, Mis proyectos con etapas, Propuestas recibidas (comparación), Accesos rápidos, Actividad reciente. Asesor: métricas, Oportunidades con filtros, Mis propuestas por estado, Mis proyectos, Entregas y seguimiento, Perfil profesional. La cuenta admin se redirige a `/admin/payments`. |
+| `/tasks` | `src/app/(app)/tasks/page.tsx` | ambos | Estudiante: sus proyectos con filtros (`?filtro=accion|en-curso|completados|canceladas`) y búsqueda `?q=`. Asesor: tablero de oportunidades (solicitudes abiertas) con búsqueda, materia, presupuesto, fecha y orden. |
 | `/tasks/new` | `src/app/(app)/tasks/new/page.tsx` | estudiante | Formulario para publicar tarea (con archivo adjunto opcional). Dispara notificación de WhatsApp al crear. |
-| `/tasks/[id]` | `src/app/(app)/tasks/[id]/page.tsx` | ambos (según participación) | Detalle de tarea: descripción, archivo, propuestas (si eres dueño), formulario de propuesta (si eres asesor sin propuesta aún), chat, botón de completar, reseña. |
-| `/tasks/accepted` | `src/app/(app)/tasks/accepted/page.tsx` | asesor | Tareas que el asesor tiene asignadas, pendientes o ya entregadas. |
-| `/profile` | `src/app/(app)/profile/page.tsx` | asesor | Perfil de asesor (materias, bio, tarifa) + formulario de avisos por WhatsApp. |
+| `/tasks/[id]` | `src/app/(app)/tasks/[id]/page.tsx` | ambos (según participación) | Espacio de trabajo: descripción, archivo, propuestas (`#propuestas`, `#propuesta-<id>`), formulario de propuesta (server action `submitProposal`, solo si la tarea está abierta), entrega, reseña y chat (`#mensajes`). |
+| `/tasks/accepted` | `src/app/(app)/tasks/accepted/page.tsx` | asesor | Proyectos del asesor con `?estado=activos|entregados|todos` y `?orden=limite|recientes`, más seguimiento de entregas. |
+| `/messages` | `src/app/(app)/messages/page.tsx` | ambos | **Nueva.** Bandeja: último mensaje por proyecto en el que participas (respeta RLS de `messages`). |
+| `/settings` | `src/app/(app)/settings/page.tsx` | ambos | **Nueva.** Nombre visible (`user_metadata.full_name`), correo y rol (solo lectura), accesos a perfil y WhatsApp. |
+| `/profile` | `src/app/(app)/profile/page.tsx` | asesor | Perfil de asesor (materias, bio, tarifa) + formulario de avisos por WhatsApp (`#whatsapp`). |
 | `/admin/payments` | `src/app/(app)/admin/payments/page.tsx` | **solo** `ADMIN_EMAIL` | Cola de comprobantes `pending_review`, aprobar/rechazar. El middleware fuerza a la cuenta admin a vivir únicamente en esta ruta. |
 
 ## API Routes

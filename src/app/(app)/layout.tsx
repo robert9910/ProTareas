@@ -1,32 +1,24 @@
-import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { NavBar } from "@/components/NavBar";
+import { getViewer } from "@/lib/viewer";
+import { getShellData } from "@/lib/dashboard/notifications";
+import { AppShell } from "@/components/shell/AppShell";
 
-export default async function AppLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const { data: profile } = await supabase
-    .from("users")
-    .select("role")
-    .eq("id", user.id)
-    .single();
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  // getViewer redirige a /login si no hay sesión (igual que antes).
+  const viewer = await getViewer();
+  const data = viewer.isAdmin
+    ? { notifications: [], attention: [], badges: {} }
+    : await getShellData(viewer);
 
   return (
-    <div className="min-h-screen bg-surface-alt">
-      <NavBar role={profile?.role ?? null} email={user.email ?? ""} />
+    <AppShell
+      user={{
+        name: viewer.fullName,
+        email: viewer.email,
+        role: viewer.isAdmin ? "admin" : viewer.role,
+      }}
+      data={data}
+    >
       {children}
-    </div>
+    </AppShell>
   );
 }

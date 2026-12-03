@@ -58,9 +58,10 @@ export function AdvisorProfileForm({
 
   return (
     <form onSubmit={handleSubmit} className={`flex flex-col gap-4 ${card}`}>
+      <h3 className="font-display text-[1.7rem] leading-none text-night">Especialidades y presentación</h3>
       <div className="flex flex-col gap-1">
-        <label htmlFor="subjects" className="text-sm font-semibold text-ink">
-          Materias (separadas por coma)
+        <label htmlFor="subjects" className="text-sm font-semibold text-night">
+          Materias y especialidades (separadas por coma)
         </label>
         <input
           id="subjects"
@@ -73,8 +74,8 @@ export function AdvisorProfileForm({
       </div>
 
       <div className="flex flex-col gap-1">
-        <label htmlFor="bio" className="text-sm font-semibold text-ink">
-          Bio
+        <label htmlFor="bio" className="text-sm font-semibold text-night">
+          Descripción profesional y experiencia
         </label>
         <textarea
           id="bio"
@@ -86,8 +87,8 @@ export function AdvisorProfileForm({
       </div>
 
       <div className="flex flex-col gap-1">
-        <label htmlFor="hourlyRate" className="text-sm font-semibold text-ink">
-          Tarifa por hora
+        <label htmlFor="hourlyRate" className="text-sm font-semibold text-night">
+          Tarifa de referencia por hora (MXN)
         </label>
         <input
           id="hourlyRate"

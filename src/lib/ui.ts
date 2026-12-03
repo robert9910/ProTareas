@@ -1,21 +1,22 @@
-// Recetas de botones reutilizables sobre los tokens de marca
-// (ver @theme en globals.css). Un solo lugar para la jerarquia
-// visual: cambiar aqui actualiza toda la app.
+// Recetas de botones y superficies reutilizables (ProTareas 2.0:
+// tinta night sobre papel, esquinas discretas). Cambiar aquí actualiza
+// formularios y acciones en toda la app.
+
+const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-dark";
 
 export const btnPrimary =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark disabled:opacity-50 disabled:pointer-events-none";
+  `inline-flex h-10 items-center justify-center gap-1.5 rounded-md bg-night px-4 text-sm font-semibold text-paper transition hover:bg-night-soft active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none ${focus}`;
 
 export const btnSecondary =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg border-2 border-ink/15 bg-white px-4 py-2 text-sm font-semibold text-ink transition hover:bg-surface-alt disabled:opacity-50 disabled:pointer-events-none";
+  `inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-night/15 bg-white/70 px-4 text-sm font-semibold text-night transition hover:border-night/40 hover:bg-white active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none ${focus}`;
 
 export const btnDanger =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg border-2 border-status-rejected/30 bg-white px-4 py-2 text-sm font-semibold text-status-rejected transition hover:bg-status-rejected/5 disabled:opacity-50 disabled:pointer-events-none";
+  `inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-status-rejected/30 bg-white/70 px-4 text-sm font-semibold text-[#b91c1c] transition hover:bg-status-rejected/5 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none ${focus}`;
 
 export const btnSuccess =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg bg-status-completed px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:brightness-95 disabled:opacity-50 disabled:pointer-events-none";
+  `inline-flex h-10 items-center justify-center gap-1.5 rounded-md bg-[#15803d] px-4 text-sm font-semibold text-white transition hover:bg-[#166534] active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none ${focus}`;
 
 export const inputClass =
-  "rounded-lg border-2 border-ink/10 px-3 py-2 text-ink placeholder:text-ink/40 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20";
+  "rounded-md border border-night/15 bg-white/70 px-3 py-2.5 text-night placeholder:text-night/40 transition focus:border-night/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/25";
 
-export const card =
-  "rounded-xl border border-ink/10 bg-white p-5 shadow-md shadow-ink/5";
+export const card = "rounded-md border border-night/10 bg-white/70 p-5";

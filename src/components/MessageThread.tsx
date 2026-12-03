@@ -22,7 +22,7 @@ export function MessageThread({
   const [messages, setMessages] = useState<Message[]>([]);
   const [content, setContent] = useState("");
   const [sending, setSending] = useState(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const supabase = createClient();
@@ -51,7 +51,9 @@ export function MessageThread({
   }, [taskId]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    // Desplaza solo la lista (antes movía toda la página hasta el chat).
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
   }, [messages]);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -71,13 +73,13 @@ export function MessageThread({
   }
 
   return (
-    <div className={`flex flex-col gap-3 ${card}`}>
-      <h2 className="flex items-center gap-1.5 text-lg font-bold text-ink">
-        <MessageCircle className="size-4" />
+    <div id="mensajes" className={`flex scroll-mt-24 flex-col gap-3 ${card}`}>
+      <h2 className="flex items-center gap-2 font-display text-[1.6rem] leading-none text-night">
+        <MessageCircle className="size-5 text-brand-dark" />
         Mensajes
       </h2>
 
-      <div className="flex max-h-80 flex-col gap-2 overflow-y-auto">
+      <div ref={listRef} className="flex max-h-[26rem] flex-col gap-2 overflow-y-auto" aria-live="polite">
         {!messages.length && (
           <p className="text-sm text-ink/50">Aún no hay mensajes. Escribe el primero.</p>
         )}
@@ -88,15 +90,14 @@ export function MessageThread({
               key={m.id}
               className={`max-w-[80%] rounded-xl px-3 py-2 text-sm ${
                 isMine
-                  ? "self-end bg-brand text-white"
-                  : "self-start bg-surface-alt text-ink"
+                  ? "self-end rounded-br-sm bg-night text-paper"
+                  : "self-start rounded-bl-sm bg-stone-soft/70 text-night"
               }`}
             >
               {m.content}
             </div>
           );
         })}
-        <div ref={bottomRef} />
       </div>
 
       <form onSubmit={handleSubmit} className="flex gap-2">
@@ -105,12 +106,14 @@ export function MessageThread({
           value={content}
           onChange={(e) => setContent(e.target.value)}
           placeholder="Escribe un mensaje..."
-          className="flex-1 rounded-lg border-2 border-ink/10 px-3 py-2 text-sm text-ink placeholder:text-ink/40 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+          aria-label="Escribe un mensaje"
+          className="flex-1 rounded-md border border-night/15 bg-white/70 px-3 py-2 text-sm text-night placeholder:text-night/40 focus:border-night/40 focus:outline-none focus:ring-2 focus:ring-brand/25"
         />
         <button
           type="submit"
           disabled={sending || !content.trim()}
-          className="flex items-center justify-center rounded-lg bg-brand px-3 py-2 text-white transition hover:bg-brand-dark disabled:opacity-50"
+          aria-label="Enviar mensaje"
+          className="flex items-center justify-center rounded-md bg-night px-3 py-2 text-paper transition hover:bg-night-soft disabled:opacity-50"
         >
           <Send className="size-4" />
         </button>

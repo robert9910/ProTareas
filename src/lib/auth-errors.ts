@@ -19,7 +19,10 @@ const BY_CODE: Record<string, string> = {
   signup_disabled: "Por ahora no estamos aceptando registros nuevos. Inténtalo más tarde.",
   over_email_send_rate_limit:
     "Ya enviamos varios correos a esta dirección. Espera unos minutos antes de intentarlo de nuevo.",
-  over_request_rate_limit: "Demasiados intentos seguidos. Espera un momento y vuelve a intentarlo.",
+  // El SMTP por defecto de Supabase solo entrega a miembros del equipo del proyecto.
+  email_address_not_authorized:
+    "Por ahora no podemos enviar correos a esta dirección. Escríbenos por WhatsApp y te ayudamos a activar tu cuenta.",
+  over_request_rate_limit:"Demasiados intentos seguidos. Espera un momento y vuelve a intentarlo.",
   user_banned: "Esta cuenta está suspendida. Escríbenos si crees que es un error.",
   session_not_found: "Tu enlace expiró. Solicita uno nuevo para continuar.",
   flow_state_expired: "Tu enlace expiró. Solicita uno nuevo para continuar.",
@@ -32,6 +35,13 @@ export function authErrorMessage(error: AuthLikeError, context: AuthContext): st
 
   if (error.status === 429) return BY_CODE.over_request_rate_limit;
   if (error.status === 400 && context === "login") return BY_CODE.invalid_credentials;
+
+  // Fallo del servidor de correo de Supabase (SMTP mal configurado o caído).
+  if (error.message?.toLowerCase().includes("sending") && error.message.toLowerCase().includes("email")) {
+    return context === "register"
+      ? "Tu cuenta no pudo activarse porque falló el envío del correo de confirmación. Inténtalo más tarde o escríbenos."
+      : "No pudimos enviar el correo en este momento. Inténtalo más tarde o escríbenos.";
+  }
 
   // Errores de red (fetch falló, sin conexión).
   if (!error.status || error.message?.toLowerCase().includes("fetch")) {

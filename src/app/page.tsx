@@ -18,6 +18,7 @@ import { Reveal } from "@/components/home/Reveal";
 import { HeroCopy } from "@/components/home/HeroCopy";
 import { HeroVisual } from "@/components/home/HeroVisual";
 import { Specialties } from "@/components/home/Specialties";
+import { LandingMenu } from "@/components/home/LandingMenu";
 import { HowItWorks } from "@/components/home/HowItWorks";
 import { WHATSAPP_URL } from "@/lib/contact";
 
@@ -51,11 +52,11 @@ const FAQS = [
   },
   {
     q: "¿Cómo se paga?",
-    a: "Al aceptar una propuesta haces un depósito o transferencia y subes la foto del comprobante. Nuestro equipo lo verifica y en ese momento la tarea se asigna a tu asesor.",
+    a: "Al aceptar una propuesta pagas con Mercado Pago (tarjeta, saldo u otros medios que ofrezca) o por depósito o transferencia, subiendo la foto del comprobante. Cuando Mercado Pago acredita el pago o nuestro equipo verifica el comprobante, la tarea se asigna a tu asesor.",
   },
   {
     q: "¿Qué pasa si no recibo mi trabajo o no quedo conforme?",
-    a: "Mientras tu pago no se haya verificado puedes cancelar sin costo. Si ya pagaste y hay un problema, escríbenos: revisamos cada caso y podemos reasignar a otro asesor o hacer un reembolso total o parcial.",
+    a: "Mientras tu solicitud siga abierta y sin pago verificado, puedes cancelarla sin costo. Ya asignada, tu asesor te entrega los archivos en la plataforma y tú los apruebas o le pides cambios: el proyecto solo se cierra cuando lo apruebas. Si hay un problema, escríbenos: no hay reembolsos automáticos, pero revisamos cada caso y podemos reasignar a otro asesor o devolver tu pago total o parcialmente (Términos, sección 4).",
   },
   {
     q: "¿Qué materias cubren?",
@@ -79,7 +80,7 @@ export default async function Home() {
     <main className="flex flex-col bg-paper">
       {/* Encabezado */}
       <header className="sticky top-0 z-30 border-b border-stone-soft bg-paper/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+        <div className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
           <Link href="/" className="flex shrink-0 items-center gap-2 text-lg font-extrabold text-night">
             <Image src="/logo-mark.png" alt="" width={40} height={40} className="size-10" priority />
             ProTareas
@@ -118,18 +119,16 @@ export default async function Home() {
                     Iniciar sesión
                   </Link>
                 </span>
-                <Link href="/login" className="whitespace-nowrap px-2 text-sm font-semibold text-night/70 sm:hidden">
-                  Entrar
-                </Link>
                 <Link
                   href="/register"
                   className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-night px-4 py-2 text-sm font-semibold text-paper transition hover:bg-night-soft"
                 >
-                  <UserPlus className="size-4" />
+                  <UserPlus className="hidden size-4 min-[400px]:block" />
                   Crear cuenta
                 </Link>
               </>
             )}
+            <LandingMenu signedIn={Boolean(user)} />
           </div>
         </div>
       </header>

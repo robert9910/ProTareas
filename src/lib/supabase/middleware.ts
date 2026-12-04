@@ -38,18 +38,21 @@ export async function updateSession(request: NextRequest) {
     request.nextUrl.pathname.startsWith("/forgot-password");
   // Callback de enlaces de correo: debe funcionar con o sin sesión.
   const isAuthCallback = request.nextUrl.pathname.startsWith("/auth/");
-  const isPublicRoute =
-    request.nextUrl.pathname === "/" ||
-    request.nextUrl.pathname === "/terms" ||
-    request.nextUrl.pathname === "/privacy" ||
-    request.nextUrl.pathname === "/about";
+  // Solo las rutas de la app piden sesión. Lo demás (portada, páginas
+  // legales, robots.txt, sitemap.xml y rutas inexistentes, que muestran el
+  // 404) es público. Las páginas privadas además validan la sesión en el
+  // servidor (getViewer).
+  const PRIVATE_PREFIXES = ["/dashboard", "/tasks", "/messages", "/profile", "/settings", "/admin", "/reset-password"];
+  const isPrivateRoute = PRIVATE_PREFIXES.some(
+    (p) => request.nextUrl.pathname === p || request.nextUrl.pathname.startsWith(p + "/")
+  );
   const isApiRoute = request.nextUrl.pathname.startsWith("/api/");
 
   if (isAuthCallback) {
     return supabaseResponse;
   }
 
-  if (!user && !isAuthRoute && !isPublicRoute && !isApiRoute) {
+  if (!user && isPrivateRoute) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);

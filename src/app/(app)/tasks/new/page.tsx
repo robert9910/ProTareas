@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Paperclip, PlusCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { btnPrimary, inputClass, card } from "@/lib/ui";
+import { MIN_BUDGET, TASK_FILE_ACCEPT, TASK_FILE_MAX_MB, safeFileName, tomorrowISODate, uploadContentType } from "@/lib/tasks";
 
 export default function NewTaskPage() {
   const router = useRouter();
@@ -20,8 +21,16 @@ export default function NewTaskPage() {
     e.preventDefault();
     setError(null);
 
-    if (file && file.size > 15 * 1024 * 1024) {
-      setError("El archivo no puede pesar más de 15 MB.");
+    if (file && file.size > TASK_FILE_MAX_MB * 1024 * 1024) {
+      setError(`El archivo no puede pesar más de ${TASK_FILE_MAX_MB} MB. Si son varios, comprímelos en un ZIP.`);
+      return;
+    }
+    if (budget && Number(budget) < MIN_BUDGET) {
+      setError(`El presupuesto mínimo es de $${MIN_BUDGET}. Si no sabes cuánto ofrecer, déjalo vacío y los asesores te propondrán un precio.`);
+      return;
+    }
+    if (dueDate && dueDate < tomorrowISODate()) {
+      setError("La fecha límite debe ser a partir de mañana.");
       return;
     }
 
@@ -51,7 +60,11 @@ export default function NewTaskPage() {
       .single();
 
     if (insertError || !task) {
-      setError(insertError?.message ?? "No se pudo crear la tarea.");
+      setError(
+        insertError?.code === "42501"
+          ? `No se pudo publicar. Revisa que el presupuesto sea de al menos $${MIN_BUDGET} y que la fecha límite sea a partir de mañana. Solo las cuentas de estudiante pueden publicar.`
+          : "No pudimos publicar tu solicitud. Inténtalo de nuevo."
+      );
       setLoading(false);
       return;
     }
@@ -61,13 +74,13 @@ export default function NewTaskPage() {
     fetch(`/api/tasks/${task.id}/notify`, { method: "POST", keepalive: true }).catch(() => {});
 
     if (file) {
-      const path = `${user.id}/${task.id}/${file.name}`;
+      const path = `${user.id}/${task.id}/${safeFileName(file.name)}`;
       const { error: uploadError } = await supabase.storage
         .from("task-files")
-        .upload(path, file);
+        .upload(path, file, { contentType: uploadContentType(file) });
 
       if (uploadError) {
-        setError(`Tarea creada, pero falló la subida del archivo: ${uploadError.message}`);
+        setError("Tu solicitud se publicó, pero no se pudo subir el archivo. Compártelo por el chat con tu asesor.");
         setLoading(false);
         return;
       }
@@ -81,7 +94,7 @@ export default function NewTaskPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 pb-20 pt-8 sm:px-6 lg:pt-12">
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 pb-20 pt-8 sm:px-6 lg:pt-12">
       <div>
         <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-night/45">Nueva solicitud</p>
         <h2 className="mt-2 font-display text-[2.6rem] leading-none text-night sm:text-[3rem]">Cuéntanos qué necesitas</h2>
@@ -124,12 +137,18 @@ export default function NewTaskPage() {
           <input
             id="budget"
             type="number"
-            min="0"
-            step="0.01"
+            min={MIN_BUDGET}
+            step="1"
+            inputMode="numeric"
+            placeholder="Opcional"
+            aria-describedby="budget-hint"
             value={budget}
             onChange={(e) => setBudget(e.target.value)}
             className={inputClass}
           />
+          <p id="budget-hint" className="text-xs text-night/45">
+            Mínimo ${MIN_BUDGET}. Si no sabes cuánto ofrecer, déjalo vacío y los asesores te propondrán un precio.
+          </p>
         </div>
 
         <div className="flex flex-col gap-1">
@@ -139,6 +158,8 @@ export default function NewTaskPage() {
           <input
             id="dueDate"
             type="date"
+            min={tomorrowISODate()}
+            suppressHydrationWarning
             value={dueDate}
             onChange={(e) => setDueDate(e.target.value)}
             className={inputClass}
@@ -153,20 +174,22 @@ export default function NewTaskPage() {
           <input
             id="file"
             type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            accept={TASK_FILE_ACCEPT}
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             className="text-sm text-night/60 file:mr-3 file:rounded-lg file:border-0 file:bg-brand/10 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-brand-dark hover:file:bg-brand/20"
           />
-          <p className="text-xs text-night/40">Imagen, PDF o Word. Máximo 15 MB.</p>
+          <p className="text-xs text-night/45">
+            PDF, Word, Excel, PowerPoint, imágenes, ZIP, SPSS, R, Python, AutoCAD o SolidWorks. Máximo {TASK_FILE_MAX_MB} MB; si son varios, comprímelos en un ZIP.
+          </p>
         </div>
 
-        {error && <p className="text-sm font-medium text-status-rejected">{error}</p>}
+        {error && <p role="alert" className="text-sm font-medium text-status-rejected">{error}</p>}
 
         <button type="submit" disabled={loading} className={btnPrimary}>
           <PlusCircle className="size-4" />
-          {loading ? "Publicando..." : "Publicar tarea"}
+          {loading ? "Publicando..." : "Publicar solicitud"}
         </button>
       </form>
-    </main>
+    </div>
   );
 }

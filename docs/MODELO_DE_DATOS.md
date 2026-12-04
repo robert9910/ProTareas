@@ -15,13 +15,14 @@ Perfil público 1:1 con `auth.users`. `id`, `email`, `role` (`student`|`advisor`
 ## `public.tasks`
 `id`, `student_id`, `subject`, `description`, `file_url`, `due_date`, `budget`, `status` (`open`|`assigned`|`completed`|`cancelled`), `created_at`.
 - RLS select: legible por cualquier autenticado.
-- RLS update: el estudiante dueño solo puede editarla o cancelarla mientras **siga** `open` (`0010`; antes `0004` no revisaba el estado actual). Desde `0010` el asesor ya no puede pasarla a `completed`: la cierra el servidor cuando el estudiante aprueba una entrega.
+- RLS insert (`0011`): solo cuentas con `users.role = 'student'`, `status = 'open'`, `budget` nulo o ≥ 50 y `due_date` nula o ≥ hoy.
+- RLS update: el estudiante dueño solo puede editarla o cancelarla mientras **siga** `open` (`0010`; antes `0004` no revisaba el estado actual). Desde `0011`, editar mantiene las reglas de presupuesto y fecha; cancelar siempre se permite. Desde `0010` el asesor ya no puede pasarla a `completed`: la cierra el servidor cuando el estudiante aprueba una entrega.
 - RLS delete: el estudiante dueño solo puede borrarla mientras siga `open` (endurecido en `0007`; antes se podía borrar una tarea ya pagada, arrastrando en cascada pagos/mensajes/reseñas).
 
 ## `public.proposals`
 `id`, `task_id`, `advisor_id`, `price`, `message`, `status` (`pending`|`accepted`|`rejected`), `created_at`, `unique(task_id, advisor_id)`.
 - RLS select: el asesor que la hizo o el dueño de la tarea.
-- RLS insert: `auth.uid() = advisor_id`, `advisor_id` distinto del `student_id` de la tarea (`0007`) **y** la tarea debe estar `open` (`0010`).
+- RLS insert: `auth.uid() = advisor_id`, `advisor_id` distinto del `student_id` de la tarea (`0007`) **y** la tarea debe estar `open` (`0010`) y no vencida: `due_date` nula o `due_date + 30 h > now()` (`0011`).
 - RLS update: el asesor puede editar su propia propuesta **solo mientras siga `pending`**, y no puede cambiarle el `status` (endurecido en `0007` — este era el hallazgo **crítico**: antes un asesor podía poner su propia propuesta en `accepted` directo contra Supabase, sin pasar por pago ni admin). El estudiante solo puede rechazar una propuesta que siga `pending` (no una ya aceptada/pagada).
 - El paso a `accepted` **solo** lo hace la ruta `/api/payments/[id]/review` con la service role key, tras aprobar un comprobante.
 
@@ -69,7 +70,7 @@ Perfil público 1:1 con `auth.users`. `id`, `email`, `role` (`student`|`advisor`
 
 | Bucket | Público | Convención de ruta | Políticas |
 |---|---|---|---|
-| `task-files` | No | `{student_id}/{task_id}/{filename}` | Dueño sube/edita/borra; cualquier autenticado puede leer (los asesores necesitan verlos). Límite 15 MB, tipos: imágenes, PDF, Word (`0007`). |
+| `task-files` | No | `{student_id}/{task_id}/{filename}` | Dueño sube/edita/borra; cualquier autenticado puede leer (los asesores necesitan verlos). Desde `0011`: 50 MB y la misma lista de tipos que `deliverables` (PDF, Office, ZIP, imágenes, texto y `octet-stream`). |
 | `deliverables` | No | `{task_id}/{carpeta aleatoria}/{archivo}` | Sube solo el asesor aceptado de una tarea `assigned`; leen el estudiante dueño y ese asesor. Límite 50 MB; PDF, Office, ZIP, imágenes, texto y `octet-stream` (`0010`). |
 | `payment-proofs` | No | `{student_id}/{proposal_id}/{filename}` | El estudiante dueño sube y lee su propio comprobante; el admin lee cualquiera vía service role (signed URLs). Límite 10 MB, solo imágenes (`0007`). |
 

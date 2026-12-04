@@ -42,7 +42,7 @@ export async function StudentDashboard({ viewer }: { viewer: Viewer }) {
       </section>
 
       {projects.length === 0 ? (
-        <div className="mt-12">
+        <div id="propuestas" className="mt-12 scroll-mt-24">
           <EmptyState
             mark="01"
             title="Todavía no tienes proyectos activos."

@@ -1,3 +1,4 @@
+import { isExpired } from "@/lib/tasks";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { formatMoney, plural } from "./format";
@@ -88,6 +89,18 @@ export function stageFor(
       tone: "alert",
       step: 1,
       next: mp ? "Intenta pagar de nuevo" : "Sube un nuevo comprobante de pago",
+      needsAction: true,
+    };
+  }
+  if (isExpired(task)) {
+    return {
+      key: "expired",
+      label: "Vencida",
+      tone: "alert",
+      step: pending.length ? 1 : 0,
+      next: pending.length
+        ? "La fecha límite ya pasó: acuerda una nueva por el chat antes de pagar, o cancela la solicitud"
+        : "Nadie la tomó a tiempo y ya no recibe propuestas: cancélala o publica una nueva",
       needsAction: true,
     };
   }

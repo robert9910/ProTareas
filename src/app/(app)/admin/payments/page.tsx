@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Banknote } from "lucide-react";
@@ -11,6 +12,8 @@ import { Badge, Eyebrow, Page } from "@/components/dashboard/ui";
 import { formatDate, formatMoney } from "@/lib/dashboard/format";
 import type { Tone } from "@/lib/dashboard/types";
 import { card } from "@/lib/ui";
+
+export const metadata: Metadata = { title: "Pagos y asesores" };
 
 // Panel de dinero del admin. Todo se lee con la service role después de
 // validar que la sesión es del admin (además del filtro del middleware).

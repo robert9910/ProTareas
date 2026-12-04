@@ -16,7 +16,7 @@ export function toOpportunityCards(list: Opportunity[]): OpportunityCard[] {
     budgetLabel: formatMoney(o.budget),
     dueLabel: dueLabel(o.due_date, now),
     daysLeft: daysUntil(o.due_date, now),
-    publishedAgo: timeAgo(o.created_at, now),
+    publishedAgo: publishedLabel(timeAgo(o.created_at, now)),
     createdAt: o.created_at,
     hasFile: Boolean(o.file_url),
     proposedLabel: o.myProposal ? formatMoney(o.myProposal.price) : null,
@@ -35,4 +35,10 @@ export function toProposalItems(list: AdvisorProposal[]): ProposalItem[] {
     outcomeDetail: p.outcome.detail,
     tone: p.outcome.tone,
   }));
+}
+
+// "Publicada hace 2 h" / "Publicada el 3 nov": evita confundir la fecha de
+// publicación con la fecha límite en la tarjeta.
+function publishedLabel(ago: string) {
+  return /^\d/.test(ago) ? `Publicada el ${ago}` : `Publicada ${ago}`;
 }

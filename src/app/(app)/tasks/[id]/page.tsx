@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarClock, Download, Paperclip, Star } from "lucide-react";
@@ -17,6 +18,8 @@ import { ReviewDisplay } from "@/components/ReviewDisplay";
 import { Badge, Eyebrow, Page } from "@/components/dashboard/ui";
 import { card } from "@/lib/ui";
 import { mercadoPagoEnabled } from "@/lib/mercadopago";
+import { isExpired } from "@/lib/tasks";
+import { CancelTaskButton } from "@/components/CancelTaskButton";
 
 const TASK_TONE: Record<string, { label: string; tone: Tone }> = {
   open: { label: "Abierta", tone: "open" },
@@ -34,6 +37,13 @@ const PROPOSAL_TONE: Record<string, { label: string; tone: Tone }> = {
   accepted: { label: "Aceptada", tone: "done" },
   rejected: { label: "Rechazada", tone: "muted" },
 };
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const supabase = await createClient();
+  const { data } = await supabase.from("tasks").select("subject").eq("id", id).maybeSingle();
+  return { title: data?.subject ?? "Solicitud" };
+}
 
 export default async function TaskDetailPage({
   params,
@@ -122,6 +132,7 @@ export default async function TaskDetailPage({
     : names.get(task.student_id);
   const status = TASK_TONE[task.status] ?? { label: task.status, tone: "muted" as Tone };
   const due = dueLabel(task.due_date);
+  const expired = isExpired(task);
 
   const back = isOwner
     ? { href: "/tasks", label: "Mis proyectos" }
@@ -294,11 +305,13 @@ export default async function TaskDetailPage({
                   </div>
                   <Badge tone={PROPOSAL_TONE[myProposal.status]?.tone ?? "muted"}>{PROPOSAL_TONE[myProposal.status]?.label ?? myProposal.status}</Badge>
                 </section>
-              ) : task.status === "open" ? (
+              ) : task.status === "open" && !expired ? (
                 <ProposalForm taskId={task.id} budgetLabel={formatMoney(task.budget)} />
               ) : (
                 <p className="border-l-2 border-night/20 bg-white/60 px-4 py-3 text-[14px] text-night/65">
-                  Esta solicitud ya no admite propuestas ({status.label.toLowerCase()}).
+                  {expired
+                    ? "La fecha límite de esta solicitud ya pasó, así que ya no admite propuestas."
+                    : `Esta solicitud ya no admite propuestas (${status.label.toLowerCase()}).`}
                 </p>
               )}
             </>
@@ -306,11 +319,20 @@ export default async function TaskDetailPage({
 
           {isOwner && (
             <section id="propuestas" className="scroll-mt-24">
-              <div className="flex items-end justify-between border-b border-night/10 pb-3">
+              <div className="flex flex-wrap items-end justify-between gap-3 border-b border-night/10 pb-3">
                 <h3 className="font-display text-[2rem] leading-none text-night">
                   Propuestas <span className="font-mono text-[13px] text-night/45">{proposals.length}</span>
                 </h3>
+                {task.status === "open" && !paymentInReview && <CancelTaskButton taskId={task.id} />}
               </div>
+              {expired && (
+                <p className="mt-4 border-l-2 border-status-rejected bg-status-rejected/[0.06] px-4 py-3 text-[14px] text-night">
+                  La fecha límite ya pasó y los asesores ya no pueden enviar propuestas.
+                  {proposals.some((p) => p.status === "pending")
+                    ? " Si aún te interesa una propuesta, acuerda una nueva fecha por el chat antes de pagar."
+                    : " Puedes cancelarla y publicar una nueva con otra fecha."}
+                </p>
+              )}
               {pago && <PaymentResult result={pago} assigned={task.status !== "open"} />}
               {paymentInReview && (
                 <p className="mt-4 border-l-2 border-status-pending bg-status-pending/[0.08] px-4 py-3 text-[14px] text-night">

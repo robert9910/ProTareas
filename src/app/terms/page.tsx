@@ -13,7 +13,7 @@ export default function TermsPage() {
       </Link>
 
       <h1 className="text-3xl font-extrabold tracking-tight text-ink">Términos de Servicio</h1>
-      <p className="text-ink/50">Última actualización: 1 de diciembre de 2026</p>
+      <p className="text-ink/50">Última actualización: 4 de diciembre de 2026</p>
 
 
       <h2 className="mt-2 font-bold text-ink">1. Qué es ProTareas</h2>
@@ -47,6 +47,11 @@ export default function TermsPage() {
         acredita el pago o cuando el equipo de ProTareas verifica el comprobante. Si un
         pago con Mercado Pago llega cuando la solicitud ya fue asignada a otra propuesta,
         se devuelve completo de forma automática.
+      </p>
+      <p>
+        El asesor entrega el trabajo dentro de la plataforma. El estudiante puede aprobar
+        la entrega o pedir cambios; el proyecto se cierra cuando el estudiante aprueba la
+        entrega.
       </p>
       <p>
         Antes de que un pago sea verificado, el estudiante puede cancelar su tarea

@@ -29,6 +29,7 @@ App web para conectar asesores académicos con estudiantes. Next.js (App Router)
    supabase/migrations/0008_whatsapp_notifications.sql
    supabase/migrations/0009_mercado_pago.sql
    supabase/migrations/0010_nombres_entregas_pagos_asesores.sql
+   supabase/migrations/0011_solicitudes_validas.sql
    ```
 
 3. Instala dependencias y levanta el servidor:
@@ -56,6 +57,13 @@ En los dos casos, al confirmarse el pago la propuesta pasa a `accepted`, la tare
 Estados de `payments.status`: `pending_review` (comprobante en revisión), `processing` (Mercado Pago aún no acredita: OXXO, SPEI, revisión antifraude), `approved`, `rejected`, `refunded` (devuelto automáticamente: la solicitud ya se había asignado a otra propuesta, el monto no coincidía o pagó dos veces).
 
 Los datos de la cuenta para depositar están en `src/components/ProposalActions.tsx` (`BANK_ACCOUNT` / `BANK_HOLDER`).
+
+## Reglas de las solicitudes (`src/lib/tasks.ts` + migración `0011`)
+
+- Solo las cuentas de estudiante publican (`/tasks/new` redirige a los asesores; la RLS también lo exige).
+- Presupuesto opcional, pero si se indica debe ser de al menos $50 (`MIN_BUDGET`). La fecha límite, si se indica, debe ser a partir de mañana.
+- Una solicitud abierta **vence** al terminar el día de su fecha límite (hora del centro de México): deja de aparecer en Oportunidades y no admite propuestas (también en la RLS). El estudiante la ve como "Vencida" y puede cancelarla.
+- Archivos: PDF, Office, imágenes, ZIP, SPSS, R, Python, AutoCAD, SolidWorks, etc., hasta 50 MB. Los formatos sin tipo estándar se suben como `application/octet-stream`.
 
 ## Entregas y cierre del proyecto
 

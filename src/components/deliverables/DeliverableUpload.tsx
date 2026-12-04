@@ -6,20 +6,10 @@ import { FileUp, Paperclip, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { submitDeliverable } from "@/app/(app)/tasks/[id]/deliverables";
 import { btnPrimary, inputClass } from "@/lib/ui";
+import { safeFileName, TASK_FILE_ACCEPT, uploadContentType } from "@/lib/tasks";
 
 const MAX_FILES = 5;
 const MAX_SIZE = 50 * 1024 * 1024;
-
-// Nombre seguro para Storage: sin acentos ni caracteres raros.
-function safeName(name: string) {
-  const clean = name
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^\w.\-]+/g, "-")
-    .replace(/-+/g, "-")
-    .slice(-120);
-  return clean || "archivo";
-}
 
 function size(n: number) {
   return n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
@@ -61,10 +51,10 @@ export function DeliverableUpload({ taskId, nextVersion }: { taskId: string; nex
     const uploaded: { path: string; name: string; size: number }[] = [];
     for (const [i, f] of files.entries()) {
       setProgress(`Subiendo ${i + 1} de ${files.length}…`);
-      const path = `${folder}/${safeName(f.name)}`;
+      const path = `${folder}/${safeFileName(f.name)}`;
       const { error: upErr } = await supabase.storage
         .from("deliverables")
-        .upload(path, f, { contentType: f.type || "application/octet-stream" });
+        .upload(path, f, { contentType: uploadContentType(f) });
       if (upErr) {
         busy.current = false;
         setProgress(null);
@@ -107,8 +97,8 @@ export function DeliverableUpload({ taskId, nextVersion }: { taskId: string; nex
         <span>
           <strong className="text-night">Elige archivos</strong> o arrástralos aquí
         </span>
-        <span className="text-[12px] text-night/45">Hasta 5 archivos de 50 MB: PDF, Word, Excel, PowerPoint, ZIP, imágenes o texto</span>
-        <input ref={input} type="file" multiple className="sr-only" onChange={(e) => add(e.target.files)} disabled={working} />
+        <span className="text-[12px] text-night/45">Hasta 5 archivos de 50 MB: PDF, Office, ZIP, imágenes, SPSS, R, Python, AutoCAD, SolidWorks…</span>
+        <input ref={input} type="file" multiple accept={TASK_FILE_ACCEPT} className="sr-only" onChange={(e) => add(e.target.files)} disabled={working} />
       </label>
 
       {files.length > 0 && (

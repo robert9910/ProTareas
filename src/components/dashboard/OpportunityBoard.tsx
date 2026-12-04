@@ -146,7 +146,7 @@ export function OpportunityBoard({
 
       <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-night/45" aria-live="polite">
         {filtered.length} {filtered.length === 1 ? "solicitud" : "solicitudes"}
-        {activeFilters ? " con estos filtros" : " abiertas"}
+        {activeFilters ? " con estos filtros" : filtered.length === 1 ? " abierta" : " abiertas"}
       </p>
 
       {shown.length === 0 ? (

@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { notExpiredFilter } from "@/lib/tasks";
 import { createClient } from "@/lib/supabase/server";
 import { daysUntil, formatMoney } from "./format";
 import { getDisplayNames, latestBy } from "./names";
@@ -66,13 +67,15 @@ export const getAdvisorData = cache(async (advisorId: string) => {
       .select("id, student_id, subject, description, budget, due_date, status, file_url, created_at")
       .eq("status", "open")
       .neq("student_id", advisorId)
+      .or(notExpiredFilter())
       .order("created_at", { ascending: false })
       .limit(60),
     supabase
       .from("tasks")
       .select("id", { count: "exact", head: true })
       .eq("status", "open")
-      .neq("student_id", advisorId),
+      .neq("student_id", advisorId)
+      .or(notExpiredFilter()),
     supabase
       .from("payments")
       .select("id, task_id, proposal_id, status, amount, provider, payout_amount, payout_at, created_at")

@@ -204,6 +204,7 @@ export function RegisterForm() {
                       value={value}
                       checked={active}
                       onChange={() => setRole(value)}
+                      aria-label={title}
                       className="sr-only"
                     />
                     <span className="flex items-center justify-between">

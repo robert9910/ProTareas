@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Star } from "lucide-react";
 import { Eyebrow, Page } from "@/components/dashboard/ui";
 import { createClient } from "@/lib/supabase/server";
 import { AdvisorProfileForm } from "@/components/AdvisorProfileForm";
 import { WhatsAppSettingsForm } from "@/components/WhatsAppSettingsForm";
+
+export const metadata: Metadata = { title: "Perfil profesional" };
 
 export default async function ProfilePage() {
   const supabase = await createClient();

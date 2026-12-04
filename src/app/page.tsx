@@ -63,6 +63,10 @@ const FAQS = [
     a: "Prepa y universidad en prácticamente cualquier materia: ciencias exactas, programación, negocios, derecho, redacción e idiomas. Si tienes duda, publica tu tarea y verás qué asesores responden.",
   },
   {
+    q: "¿Cuánto cobra ProTareas a los asesores?",
+    a: "Una comisión del 10 % sobre el precio de cada propuesta que el estudiante acepta y paga; enviar propuestas es gratis. Por ejemplo, si tu propuesta es de $500, recibes $450. Te pagamos por transferencia cuando el estudiante aprueba tu entrega.",
+  },
+  {
     q: "¿Cómo me convierto en asesor?",
     a: "Crea una cuenta eligiendo “Asesor”, completa tu perfil con tus materias y registra tu WhatsApp. Te avisaremos al instante cada vez que se publique una tarea nueva.",
   },
@@ -230,6 +234,20 @@ export default async function Home() {
                 Tú eliges en qué proyectos participar y cuánto cobrar. Registra tu WhatsApp y te
                 avisamos al instante cada vez que un estudiante publica una tarea nueva.
               </p>
+              <ul className="mt-5 grid max-w-xl gap-2 text-sm text-paper/80 sm:grid-cols-3">
+                <li className="rounded-xl border border-paper/15 px-4 py-3">
+                  <strong className="block text-lg text-paper">10 % de comisión</strong>
+                  Solo cuando te pagan. Publicar propuestas es gratis.
+                </li>
+                <li className="rounded-xl border border-paper/15 px-4 py-3">
+                  <strong className="block text-lg text-paper">$500 → $450</strong>
+                  Ejemplo: cobras $500 y recibes $450.
+                </li>
+                <li className="rounded-xl border border-paper/15 px-4 py-3">
+                  <strong className="block text-lg text-paper">Por transferencia</strong>
+                  Cuando el estudiante aprueba tu entrega.
+                </li>
+              </ul>
             </div>
             <div className="flex flex-col gap-3 md:items-end">
               <Link

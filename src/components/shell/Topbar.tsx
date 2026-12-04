@@ -72,28 +72,58 @@ function SearchBox({ role }: { role: "student" | "advisor" }) {
   const params = useSearchParams();
   const pathname = usePathname();
   const [q, setQ] = useState(pathname === "/tasks" ? params.get("q") ?? "" : "");
+  const [mobileOpen, setMobileOpen] = useState(false);
   const placeholder = role === "advisor" ? "Buscar solicitudes" : "Buscar en mis proyectos";
 
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const query = q.trim();
+    setMobileOpen(false);
+    router.push(query ? `/tasks?q=${encodeURIComponent(query)}` : "/tasks");
+  };
+
   return (
-    <form
-      role="search"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const query = q.trim();
-        router.push(query ? `/tasks?q=${encodeURIComponent(query)}` : "/tasks");
-      }}
-      className="relative hidden md:block"
-    >
-      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-night/40" />
-      <input
-        type="search"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        placeholder={placeholder}
-        aria-label={placeholder}
-        className="h-10 w-56 rounded-md border border-stone-soft bg-white/70 pl-9 pr-3 text-sm text-night outline-none transition-[width,border-color] placeholder:text-night/40 focus:w-72 focus:border-night/30 focus:bg-white"
-      />
-    </form>
+    <>
+      <form role="search" onSubmit={submit} className="relative hidden md:block">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-night/40" />
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder={placeholder}
+          aria-label={placeholder}
+          className="h-10 w-56 rounded-md border border-stone-soft bg-white/70 pl-9 pr-3 text-sm text-night outline-none transition-[width,border-color] placeholder:text-night/40 focus:w-72 focus:border-night/30 focus:bg-white"
+        />
+      </form>
+
+      {/* En pantallas angostas: botón que abre el buscador bajo la barra. */}
+      <button
+        type="button"
+        onClick={() => setMobileOpen((v) => !v)}
+        aria-label={mobileOpen ? "Cerrar búsqueda" : placeholder}
+        aria-expanded={mobileOpen}
+        className="flex size-10 items-center justify-center rounded-md text-night/70 transition hover:bg-stone-soft/60 hover:text-night md:hidden"
+      >
+        <Search className="size-[19px]" />
+      </button>
+      {mobileOpen && (
+        <form role="search" onSubmit={submit} className="absolute inset-x-0 top-full border-b border-stone-soft bg-paper px-4 py-3 md:hidden">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-night/40" />
+            <input
+              type="search"
+              autoFocus
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && setMobileOpen(false)}
+              placeholder={placeholder}
+              aria-label={placeholder}
+              className="h-11 w-full rounded-md border border-stone-soft bg-white pl-9 pr-3 text-[15px] text-night outline-none placeholder:text-night/40 focus:border-night/30"
+            />
+          </div>
+        </form>
+      )}
+    </>
   );
 }
 

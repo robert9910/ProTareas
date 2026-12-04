@@ -64,6 +64,12 @@ export default function TermsPage() {
         discreción de ProTareas según las circunstancias.
       </p>
 
+      <p>
+        Por cada proyecto pagado, ProTareas cobra al asesor una comisión del 10 % sobre el
+        precio de su propuesta. El asesor recibe el 90 % restante por transferencia bancaria
+        una vez que el estudiante aprueba la entrega. Enviar propuestas no tiene costo.
+      </p>
+
       <h2 className="mt-2 font-bold text-ink">5. Conducta esperada</h2>
       <p>
         Está prohibido el uso de la plataforma para plagio, fraude académico o cualquier

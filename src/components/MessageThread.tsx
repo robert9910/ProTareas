@@ -5,7 +5,7 @@ import { Send, MessageCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { card } from "@/lib/ui";
 
-type Message = {
+export type Message = {
   id: string;
   sender_id: string;
   content: string;
@@ -16,13 +16,17 @@ export function MessageThread({
   taskId,
   currentUserId,
   names = {},
+  initialMessages,
 }: {
   taskId: string;
   currentUserId: string;
   /** Nombre corto de los otros participantes (public_profiles). */
   names?: Record<string, string>;
+  /** Mensajes ya leídos en el servidor: el chat no aparece vacío al cargar. */
+  initialMessages?: Message[];
 }) {
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[]>(initialMessages ?? []);
+  const [loaded, setLoaded] = useState(Boolean(initialMessages));
   const [content, setContent] = useState("");
   const [sending, setSending] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
@@ -35,7 +39,10 @@ export function MessageThread({
       .select("id, sender_id, content, created_at")
       .eq("task_id", taskId)
       .order("created_at", { ascending: true })
-      .then(({ data }) => setMessages(data ?? []));
+      .then(({ data }) => {
+        if (data) setMessages(data);
+        setLoaded(true);
+      });
 
     const channel = supabase
       .channel(`messages:${taskId}`)
@@ -48,7 +55,8 @@ export function MessageThread({
           filter: `task_id=eq.${taskId}`,
         },
         (payload) => {
-          setMessages((prev) => [...prev, payload.new as Message]);
+          const m = payload.new as Message;
+          setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
         },
       )
       .subscribe();
@@ -92,7 +100,13 @@ export function MessageThread({
         className="flex max-h-[26rem] flex-col gap-2 overflow-y-auto"
         aria-live="polite"
       >
-        {!messages.length && (
+        {!loaded && (
+          <div className="flex animate-pulse flex-col gap-2 motion-reduce:animate-none" aria-label="Cargando mensajes">
+            <div className="h-10 w-2/3 rounded-md bg-night/[0.06]" />
+            <div className="ml-auto h-10 w-1/2 rounded-md bg-night/[0.08]" />
+          </div>
+        )}
+        {loaded && !messages.length && (
           <p className="text-sm text-ink/50">
             Aún no hay mensajes. Escribe el primero.
           </p>

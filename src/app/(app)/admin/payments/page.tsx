@@ -12,6 +12,7 @@ import { Badge, Eyebrow, Page } from "@/components/dashboard/ui";
 import { formatDate, formatMoney } from "@/lib/dashboard/format";
 import type { Tone } from "@/lib/dashboard/types";
 import { card } from "@/lib/ui";
+import { advisorNet, commissionOf, COMMISSION_LABEL } from "@/lib/fees";
 
 export const metadata: Metadata = { title: "Pagos y asesores" };
 
@@ -101,7 +102,7 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
   const owedByAdvisor = new Map<string, { total: number; count: number }>();
   for (const p of owed) {
     const cur = owedByAdvisor.get(p.advisor_id) ?? { total: 0, count: 0 };
-    owedByAdvisor.set(p.advisor_id, { total: cur.total + Number(p.amount), count: cur.count + 1 });
+    owedByAdvisor.set(p.advisor_id, { total: cur.total + advisorNet(Number(p.amount)), count: cur.count + 1 });
   }
 
   const counts: Record<TabKey, number> = {
@@ -153,11 +154,12 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
       <Eyebrow>Administración</Eyebrow>
       <h1 className="mt-2 font-display text-[2.4rem] leading-none tracking-[-0.01em] text-night sm:text-[3rem]">Dinero</h1>
 
-      <dl className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <dl className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
         {[
           { label: "Cobrado (aprobado)", value: formatMoney(sum(received, (p) => Number(p.amount))) },
-          { label: "Por pagar a asesores", value: formatMoney(sum(owed, (p) => Number(p.amount))) },
+          { label: "Por pagar a asesores", value: formatMoney(sum(owed, (p) => advisorNet(Number(p.amount)))) },
           { label: "Pagado a asesores", value: formatMoney(sum(paidOut, (p) => Number(p.payout_amount ?? 0))) },
+          { label: `Comisión (${COMMISSION_LABEL}) de lo cobrado`, value: formatMoney(sum(received, (p) => commissionOf(Number(p.amount)))) },
           { label: "Devuelto", value: formatMoney(sum(refunded, (p) => Number(p.amount))) },
         ].map((s) => (
           <div key={s.label} className={card}>
@@ -255,16 +257,18 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
 
             <h2 className="mt-2 font-display text-[1.6rem] leading-none text-night">Por pagar</h2>
             <p className="-mt-1 text-[13px] text-night/55">
-              Proyectos cerrados por el estudiante. Paga al asesor por transferencia y regístralo aquí con el monto que le enviaste.
+              Proyectos cerrados por el estudiante. Paga al asesor por transferencia lo cobrado menos la comisión del {COMMISSION_LABEL} y regístralo aquí con el monto que le enviaste.
             </p>
             {!owed.length && empty("No hay pagos pendientes a asesores.")}
             {owed.map((p) => (
               <article key={p.id} className={`${card} flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between`}>
                 {meta(p)}
                 <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
-                  <span className="text-[12.5px] text-night/55">Cobrado</span>
-                  <span className="font-display text-[1.6rem] leading-none text-night">{formatMoney(p.amount)}</span>
-                  <PayoutForm paymentId={p.id} suggested={Number(p.amount)} />
+                  <span className="text-[12.5px] text-night/55">
+                    Cobrado {formatMoney(p.amount)} · comisión {formatMoney(commissionOf(Number(p.amount)))}
+                  </span>
+                  <span className="font-display text-[1.6rem] leading-none text-night">{formatMoney(advisorNet(Number(p.amount)))}</span>
+                  <PayoutForm paymentId={p.id} suggested={advisorNet(Number(p.amount))} max={Number(p.amount)} />
                 </div>
               </article>
             ))}
@@ -272,7 +276,7 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
             {inProgress.length > 0 && (
               <p className="text-[13px] text-night/55">
                 {inProgress.length} {inProgress.length === 1 ? "proyecto pagado sigue" : "proyectos pagados siguen"} en curso (
-                {formatMoney(sum(inProgress, (p) => Number(p.amount)))}); se podrán pagar cuando el estudiante apruebe la entrega.
+                {formatMoney(sum(inProgress, (p) => advisorNet(Number(p.amount))))} para asesores); se podrán pagar cuando el estudiante apruebe la entrega.
               </p>
             )}
 

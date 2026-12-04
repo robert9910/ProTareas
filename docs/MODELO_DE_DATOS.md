@@ -22,8 +22,9 @@ Perfil público 1:1 con `auth.users`. `id`, `email`, `role` (`student`|`advisor`
 ## `public.proposals`
 `id`, `task_id`, `advisor_id`, `price`, `message`, `status` (`pending`|`accepted`|`rejected`), `created_at`, `unique(task_id, advisor_id)`.
 - RLS select: el asesor que la hizo o el dueño de la tarea.
-- RLS insert: `auth.uid() = advisor_id`, `advisor_id` distinto del `student_id` de la tarea (`0007`) **y** la tarea debe estar `open` (`0010`) y no vencida: `due_date` nula o `due_date + 30 h > now()` (`0011`).
-- RLS update: el asesor puede editar su propia propuesta **solo mientras siga `pending`**, y no puede cambiarle el `status` (endurecido en `0007` — este era el hallazgo **crítico**: antes un asesor podía poner su propia propuesta en `accepted` directo contra Supabase, sin pasar por pago ni admin). El estudiante solo puede rechazar una propuesta que siga `pending` (no una ya aceptada/pagada).
+- RLS insert: `auth.uid() = advisor_id`, `advisor_id` distinto del `student_id` de la tarea (`0007`) **y** la tarea debe estar `open` (`0010`) y no vencida: `due_date` nula o `due_date + 30 h > now()` (`0011`). Desde `0012` el asesor además necesita `advisor_profiles` con al menos una materia y `bio` de 30 caracteres o más.
+- RLS update: el asesor puede editar su propia propuesta **solo mientras siga `pending`**, y no puede cambiarle el `status` (endurecido en `0007` — este era el hallazgo **crítico**: antes un asesor podía poner su propia propuesta en `accepted` directo contra Supabase, sin pasar por pago ni admin). El estudiante solo puede rechazar una propuesta que siga `pending` (no una ya aceptada/pagada). Desde `0012`: privilegio de columna `grant update (price, message, status)` (ya no se puede cambiar `task_id`), el asesor no edita mientras haya un pago `pending_review`/`processing`/`approved`, y `price > 0`.
+- RLS delete (`0012`): el asesor puede retirar su propuesta `pending` si no tiene ningún pago registrado.
 - El paso a `accepted` **solo** lo hace la ruta `/api/payments/[id]/review` con la service role key, tras aprobar un comprobante.
 
 ## `public.messages`
@@ -58,7 +59,7 @@ Perfil público 1:1 con `auth.users`. `id`, `email`, `role` (`student`|`advisor`
 - No hay policy de update/delete — nadie puede editar o borrar una reseña una vez creada (ni siquiera el autor). Esto es una limitación de producto, no un hueco de seguridad.
 
 ## `public.notification_settings` (nueva en `0008`)
-`user_id` (PK), `whatsapp_phone` (CHECK regex `^[0-9]{10,15}$` o null), `notify_new_tasks` (default true), `updated_at`.
+`user_id` (PK), `whatsapp_phone` (CHECK regex `^[0-9]{10,15}$` o null), `notify_new_tasks` (default true), `notify_proposals` (default true, `0012`: el estudiante decide si recibe WhatsApp por cada propuesta nueva), `updated_at`.
 - **Deliberadamente separada de `advisor_profiles`** porque esa tabla es legible por cualquier autenticado y el teléfono no debe exponerse a estudiantes.
 - RLS: cada quien ve/inserta/edita solo su propia fila. El servidor lee los números de todos los asesores con la service role al momento de notificar.
 

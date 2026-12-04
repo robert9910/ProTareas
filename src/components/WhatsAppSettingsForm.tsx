@@ -11,11 +11,15 @@ export function WhatsAppSettingsForm({
   userId,
   initialPhone,
   initialEnabled,
+  audience = "advisor",
 }: {
   userId: string;
   initialPhone: string;
   initialEnabled: boolean;
+  /** advisor: avisos de tareas nuevas; student: avisos de propuestas recibidas. */
+  audience?: "advisor" | "student";
 }) {
+  const student = audience === "student";
   const router = useRouter();
   const [phone, setPhone] = useState(initialPhone);
   const [enabled, setEnabled] = useState(initialEnabled);
@@ -40,7 +44,7 @@ export function WhatsAppSettingsForm({
       {
         user_id: userId,
         whatsapp_phone: normalized,
-        notify_new_tasks: enabled,
+        ...(student ? { notify_proposals: enabled } : { notify_new_tasks: enabled }),
         updated_at: new Date().toISOString(),
       },
       { onConflict: "user_id" }
@@ -48,7 +52,7 @@ export function WhatsAppSettingsForm({
     setLoading(false);
 
     if (upsertError) {
-      setError(upsertError.message);
+      setError("No pudimos guardar tus avisos. Inténtalo de nuevo.");
       return;
     }
 
@@ -63,8 +67,9 @@ export function WhatsAppSettingsForm({
         <h3 className="font-display text-[1.7rem] leading-none text-night">Avisos por WhatsApp</h3>
       </div>
       <p className="text-sm text-night/60">
-        Te mandamos un mensaje cada vez que un estudiante publica una tarea nueva, para que
-        seas de los primeros en enviar propuesta. Tu número no se muestra a los estudiantes.
+        {student
+          ? "Te mandamos un mensaje cada vez que recibes una propuesta, para que no se te pase aunque no estés en la página. Tu número no se muestra a los asesores."
+          : "Te mandamos un mensaje cada vez que un estudiante publica una tarea nueva, para que seas de los primeros en enviar propuesta. Tu número no se muestra a los estudiantes."}
       </p>
 
       <div className="flex flex-col gap-1">
@@ -91,10 +96,10 @@ export function WhatsAppSettingsForm({
           onChange={(e) => setEnabled(e.target.checked)}
           className="size-4 accent-brand"
         />
-        <span>Quiero recibir avisos de tareas nuevas</span>
+        <span>{student ? "Quiero recibir avisos de propuestas nuevas" : "Quiero recibir avisos de tareas nuevas"}</span>
       </label>
 
-      {error && <p className="text-sm font-medium text-status-rejected">{error}</p>}
+      {error && <p role="alert" className="text-sm font-medium text-status-rejected">{error}</p>}
       {saved && <p className="text-sm font-medium text-status-completed">Preferencias guardadas.</p>}
 
       <button type="submit" disabled={loading} className={btnPrimary}>

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { btnPrimary, btnSecondary, inputClass } from "@/lib/ui";
 
-export function PayoutForm({ paymentId, suggested }: { paymentId: string; suggested: number }) {
+export function PayoutForm({ paymentId, suggested, max }: { paymentId: string; suggested: number; max: number }) {
   const router = useRouter();
   const busy = useRef(false);
   const [open, setOpen] = useState(false);
@@ -50,7 +50,7 @@ export function PayoutForm({ paymentId, suggested }: { paymentId: string; sugges
           type="number"
           min="0.01"
           step="0.01"
-          max={suggested}
+          max={max}
           required
           value={amount}
           onChange={(e) => setAmount(e.target.value)}

@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { Loader2, Send } from "lucide-react";
 import { submitProposal } from "@/app/(app)/tasks/[id]/actions";
 import { inputClass, card } from "@/lib/ui";
+import { advisorNet, commissionOf, COMMISSION_LABEL } from "@/lib/fees";
+import { formatMoney } from "@/lib/dashboard/format";
 
 export function ProposalForm({ taskId, budgetLabel }: { taskId: string; budgetLabel?: string | null }) {
   const router = useRouter();
@@ -55,7 +57,13 @@ export function ProposalForm({ taskId, budgetLabel }: { taskId: string; budgetLa
           value={price}
           onChange={(e) => setPrice(e.target.value)}
           className={inputClass}
+          aria-describedby="price-net"
         />
+        <p id="price-net" className="text-[12.5px] text-night/55" aria-live="polite">
+          {Number(price) > 0
+            ? `El estudiante paga ${formatMoney(Number(price))}. Tú recibes ${formatMoney(advisorNet(Number(price)))} (comisión de ProTareas del ${COMMISSION_LABEL}: ${formatMoney(commissionOf(Number(price)))}).`
+            : `ProTareas cobra ${COMMISSION_LABEL} de comisión sobre el precio de tu propuesta.`}
+        </p>
       </div>
 
       <div className="flex flex-col gap-1">

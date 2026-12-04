@@ -30,6 +30,7 @@ App web para conectar asesores académicos con estudiantes. Next.js (App Router)
    supabase/migrations/0009_mercado_pago.sql
    supabase/migrations/0010_nombres_entregas_pagos_asesores.sql
    supabase/migrations/0011_solicitudes_validas.sql
+   supabase/migrations/0012_propuestas_y_avisos.sql
    ```
 
 3. Instala dependencias y levanta el servidor:
@@ -129,6 +130,27 @@ Se usa la API oficial de WhatsApp Business (Cloud API de Meta). WhatsApp no deja
    - `ADMIN_WHATSAPP_PHONES`: tu número con lada, ej. `526462587803`. Puedes poner varios separados por coma.
 
 Si faltan esas variables, las tareas se publican normal y solo se registra un aviso en los logs. Meta cobra cada mensaje de plantilla de *utilidad* enviado (en México son centavos de dólar por mensaje); revisa los precios vigentes en la documentación de WhatsApp Business.
+
+### Aviso al estudiante cuando recibe una propuesta (opcional)
+
+Crea una segunda plantilla de categoría *Utilidad*, por ejemplo `nueva_propuesta`, con 3 parámetros:
+
+```
+Recibiste una propuesta en ProTareas para "{{1}}" por ${{2}} MXN.
+Revísala aquí: {{3}}
+```
+
+Cuando Meta la apruebe, agrega `WHATSAPP_PROPOSAL_TEMPLATE_NAME=nueva_propuesta`. Sin esa variable no se envía nada. El estudiante activa o desactiva el aviso en **Configuración → Avisos** (`notification_settings.notify_proposals`).
+
+## Comisión (`src/lib/fees.ts`)
+
+ProTareas cobra **10 %** sobre el precio de cada propuesta. El estudiante paga el precio completo; al asesor se le transfiere el 90 % cuando el estudiante aprueba la entrega. El formulario de propuesta, la tarjeta "Tu propuesta", el panel del asesor y el panel de dinero (total por asesor y monto sugerido del pago) usan `advisorNet()`. Para cambiar el porcentaje edita `COMMISSION_RATE` y `COMMISSION_LABEL` y los textos de la portada y los Términos.
+
+## Propuestas y cuentas (migración `0012`)
+
+- El asesor necesita al menos una materia y una descripción de 30 caracteres en su perfil para proponer (server action + RLS).
+- Puede **editar** precio y mensaje o **retirar** su propuesta mientras siga pendiente y no haya un pago en curso. La RLS solo deja actualizar `price`, `message` y `status`.
+- En **Configuración** cada usuario puede descargar sus datos (`/api/account/export`, JSON con su propia información vía RLS) y eliminar su cuenta. La eliminación se bloquea si hay pagos o proyectos asignados/terminados; en ese caso se pide escribir al correo de contacto.
 
 ## Seguridad
 

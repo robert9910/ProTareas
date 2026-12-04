@@ -26,7 +26,14 @@ function cleanParam(text: string, max = 120) {
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean || "-";
 }
 
-export async function sendWhatsAppTemplate(to: string, params: string[]) {
+/** Plantilla para avisar al estudiante de una propuesta nueva (opcional). */
+export function isProposalNoticeConfigured() {
+  return Boolean(
+    process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID && process.env.WHATSAPP_PROPOSAL_TEMPLATE_NAME
+  );
+}
+
+export async function sendWhatsAppTemplate(to: string, params: string[], templateName = process.env.WHATSAPP_TEMPLATE_NAME) {
   const res = await fetch(
     `https://graph.facebook.com/${API_VERSION}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
     {
@@ -40,7 +47,7 @@ export async function sendWhatsAppTemplate(to: string, params: string[]) {
         to,
         type: "template",
         template: {
-          name: process.env.WHATSAPP_TEMPLATE_NAME,
+          name: templateName,
           language: { code: process.env.WHATSAPP_TEMPLATE_LANG || "es_MX" },
           components: [
             {

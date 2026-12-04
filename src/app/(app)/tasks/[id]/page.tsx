@@ -20,6 +20,8 @@ import { card } from "@/lib/ui";
 import { mercadoPagoEnabled } from "@/lib/mercadopago";
 import { isExpired } from "@/lib/tasks";
 import { CancelTaskButton } from "@/components/CancelTaskButton";
+import { MyProposalActions } from "@/components/MyProposal";
+import { advisorNet } from "@/lib/fees";
 
 const TASK_TONE: Record<string, { label: string; tone: Tone }> = {
   open: { label: "Abierta", tone: "open" },
@@ -110,6 +112,39 @@ export default async function TaskDetailPage({
   }
 
   const myProposal = proposals.find((p) => p.advisor_id === viewer.id);
+  // Mensajes leídos en el servidor (RLS: solo participantes).
+  const { data: initialMessages } =
+    isOwner || myProposal
+      ? await supabase.from("messages").select("id, sender_id, content, created_at").eq("task_id", id).order("created_at", { ascending: true })
+      : { data: null };
+
+  // Para el asesor: estado de pago de su propuesta, si su perfil le permite
+  // proponer y señales del estudiante (UX-12). tasks y reviews son legibles
+  // para cualquier usuario autenticado; no se expone nada privado.
+  const advisorView = isAdvisor && !isOwner;
+  const [myPaymentsRes, myProfileRes, studentTasksRes, studentReviewsRes] = advisorView
+    ? await Promise.all([
+        myProposal
+          ? supabase.from("payments").select("status").eq("proposal_id", myProposal.id)
+          : Promise.resolve({ data: [] as { status: string }[] }),
+        supabase.from("advisor_profiles").select("subjects, bio").eq("user_id", viewer.id).maybeSingle(),
+        supabase.from("tasks").select("status").eq("student_id", task.student_id),
+        supabase.from("reviews").select("rating").eq("student_id", task.student_id),
+      ])
+    : [{ data: [] }, { data: null }, { data: [] }, { data: [] }];
+  const myPayments = (myPaymentsRes.data ?? []) as { status: string }[];
+  const myProfile = myProfileRes.data as { subjects: string[] | null; bio: string | null } | null;
+  const profileReady = Boolean(myProfile && (myProfile.subjects?.length ?? 0) > 0 && (myProfile.bio ?? "").trim().length >= 30);
+  const studentTasks = (studentTasksRes.data ?? []) as { status: string }[];
+  const studentRatings = (studentReviewsRes.data ?? []) as { rating: number }[];
+  const proposalLock = !myProposal
+    ? null
+    : myProposal.status !== "pending"
+      ? "La propuesta ya no está pendiente, así que no se puede editar."
+      : myPayments.some((p) => ["pending_review", "processing", "approved"].includes(p.status))
+        ? "El estudiante está pagando esta propuesta; ya no se puede editar ni retirar."
+        : null;
+  const canWithdraw = myProposal?.status === "pending" && myPayments.length === 0;
   const isParticipant = isOwner || Boolean(myProposal);
   const isAcceptedAdvisor = myProposal?.status === "accepted";
   const acceptedProposal = proposals.find((p) => p.status === "accepted");
@@ -294,16 +329,55 @@ export default async function TaskDetailPage({
               acceptedProposal && <ReviewForm taskId={task.id} studentId={viewer.id} advisorId={acceptedProposal.advisor_id} />
             ))}
 
+          {advisorView && (
+            <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-night/60">
+              <span>
+                <strong className="text-night">Sobre el estudiante:</strong>{" "}
+                {studentTasks.length} {studentTasks.length === 1 ? "solicitud publicada" : "solicitudes publicadas"} ·{" "}
+                {studentTasks.filter((t) => t.status === "completed").length} cerradas
+                {studentTasks.filter((t) => t.status === "cancelled").length > 0 &&
+                  ` · ${studentTasks.filter((t) => t.status === "cancelled").length} canceladas`}
+              </span>
+              {studentRatings.length > 0 && (
+                <span>
+                  Califica a sus asesores con{" "}
+                  {(studentRatings.reduce((a, r) => a + r.rating, 0) / studentRatings.length).toFixed(1)} en promedio
+                </span>
+              )}
+            </p>
+          )}
+
           {isAdvisor && !isOwner && (
             <>
               {myProposal ? (
-                <section className={`${card} flex flex-wrap items-center justify-between gap-3`}>
-                  <div>
-                    <p className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-night/45">Tu propuesta · {timeAgo(myProposal.created_at)}</p>
-                    <p className="mt-1 font-display text-[2rem] leading-none text-night">{formatMoney(myProposal.price)}</p>
-                    {myProposal.message && <p className="mt-2 max-w-xl text-[14px] text-night/65">“{myProposal.message}”</p>}
+                <section className={`${card} flex flex-col gap-4`}>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-night/45">Tu propuesta · {timeAgo(myProposal.created_at)}</p>
+                      <p className="mt-1 font-display text-[2rem] leading-none text-night">{formatMoney(myProposal.price)}</p>
+                      <p className="mt-1 text-[12.5px] text-night/55">Recibes {formatMoney(advisorNet(Number(myProposal.price)))} después de la comisión.</p>
+                      {myProposal.message && <p className="mt-2 max-w-xl text-[14px] text-night/65">“{myProposal.message}”</p>}
+                    </div>
+                    <Badge tone={PROPOSAL_TONE[myProposal.status]?.tone ?? "muted"}>{PROPOSAL_TONE[myProposal.status]?.label ?? myProposal.status}</Badge>
                   </div>
-                  <Badge tone={PROPOSAL_TONE[myProposal.status]?.tone ?? "muted"}>{PROPOSAL_TONE[myProposal.status]?.label ?? myProposal.status}</Badge>
+                  {myProposal.status === "pending" && (
+                    <MyProposalActions
+                      proposalId={myProposal.id}
+                      price={Number(myProposal.price)}
+                      message={myProposal.message}
+                      locked={proposalLock ?? (canWithdraw ? null : "El estudiante ya intentó pagar esta propuesta; si necesitas cambiarla, escríbele por el chat.")}
+                    />
+                  )}
+                </section>
+              ) : task.status === "open" && !expired && !profileReady ? (
+                <section className="border-l-2 border-status-pending bg-status-pending/[0.08] px-4 py-3 text-[14px] text-night">
+                  <p className="font-semibold">Completa tu perfil para enviar propuestas</p>
+                  <p className="mt-1 text-night/70">
+                    Necesitas al menos una materia y una descripción de 30 caracteres. Es lo que ven los estudiantes al comparar propuestas.
+                  </p>
+                  <Link href="/profile" className="mt-2 inline-block font-semibold text-brand-dark hover:underline">
+                    Completar mi perfil
+                  </Link>
                 </section>
               ) : task.status === "open" && !expired ? (
                 <ProposalForm taskId={task.id} budgetLabel={formatMoney(task.budget)} />
@@ -394,7 +468,7 @@ export default async function TaskDetailPage({
 
         {isParticipant && (
           <aside className="lg:sticky lg:top-24 lg:self-start">
-            <MessageThread taskId={task.id} currentUserId={viewer.id} names={Object.fromEntries(names)} />
+            <MessageThread taskId={task.id} currentUserId={viewer.id} names={Object.fromEntries(names)} initialMessages={initialMessages ?? undefined} />
           </aside>
         )}
       </div>

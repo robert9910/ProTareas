@@ -71,6 +71,18 @@ export default async function ProfilePage() {
               {reviewCount ?? 0} {reviewCount === 1 ? "calificación" : "calificaciones"} de estudiantes
             </p>
           </div>
+          <div className="rounded-md border border-night/10 bg-white/60 p-4 text-[13px] leading-relaxed text-night/65">
+            <p className="font-semibold text-night">Cómo funcionan las calificaciones</p>
+            <ul className="mt-2 flex list-disc flex-col gap-1 pl-4">
+              <li>Cuando el estudiante aprueba tu entrega, puede calificarte de 1 a 5 estrellas y dejar un comentario.</li>
+              <li>Tu calificación es el promedio de todas las que recibas y no se puede editar ni borrar.</li>
+              <li>Aparece junto a cada propuesta que envías y, si eres el mejor calificado entre las propuestas de una solicitud, el estudiante lo ve destacado al compararlas.</li>
+            </ul>
+          </div>
+          <div className="rounded-md border border-night/10 bg-white/60 p-4 text-[13px] leading-relaxed text-night/65">
+            <p className="font-semibold text-night">Para enviar propuestas</p>
+            <p className="mt-1">Necesitas al menos una materia y una descripción de 30 caracteres. ProTareas cobra 10 % de comisión sobre el precio de cada propuesta pagada; recibes el resto por transferencia cuando el estudiante aprueba la entrega.</p>
+          </div>
           <p className="text-[12.5px] leading-relaxed text-night/45">
             Tu nombre se edita en Configuración. La plataforma todavía no maneja foto, portafolio ni lista de herramientas: puedes mencionarlos en tu descripción.
           </p>

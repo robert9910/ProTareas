@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { advisorNet, COMMISSION_LABEL } from "@/lib/fees";
 import { ArrowRight, Check, Circle, Star, Upload } from "lucide-react";
 import type { AdvisorProject } from "@/lib/dashboard/advisor";
 import type { AdvisorProfileRow } from "@/lib/dashboard/types";
@@ -21,7 +22,8 @@ export function projectState(p: AdvisorProject) {
 /** Pago del negocio al asesor por este proyecto (registrado por el admin). */
 export function payoutLabel(p: AdvisorProject) {
   if (p.payment?.payout_at) return `Te pagamos ${formatMoney(p.payment.payout_amount ?? p.price)} el ${formatDate(p.payment.payout_at)}`;
-  if (p.status === "completed") return "Pago a ti: pendiente";
+  if (p.status === "completed") return `Pago a ti pendiente: ${formatMoney(advisorNet(p.price))} (precio menos ${COMMISSION_LABEL} de comisión)`;
+  if (p.status === "assigned") return `Recibirás ${formatMoney(advisorNet(p.price))} al aprobarse la entrega`;
   return null;
 }
 
